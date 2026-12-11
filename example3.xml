@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TreatmentInstruction>
+  <SchemaVersion>2.0</SchemaVersion>
+  <Identifier>83be68f3-e391-467c-a54f-5dda5ad77eb7</Identifier>
+  <DisplayName>LU TBD HN Test</DisplayName>
+  <AnatomicalRegion>Head and Neck</AnatomicalRegion>
+  <AnatomicalSite>Other Head and Neck</AnatomicalSite>
+  <Laterality>Bilateral</Laterality>
+  <OARs>
+    <Structure Id="OAR1">
+      <Code>5018</Code>
+      <Schema>FMA</Schema>
+      <SchemaVersion>3.2</SchemaVersion>
+      <Meaning>Bones</Meaning>
+      <Color>4284623308</Color>
+      <Name>Bones</Name>
+    </Structure>
+    <Structure Id="OAR2">
+      <Code>9603</Code>
+      <Schema>FMA</Schema>
+      <SchemaVersion>3.2</SchemaVersion>
+      <Meaning>Thyroid gland</Meaning>
+      <Color>4284337193</Color>
+      <Name>Thyroid gland</Name>
+    </Structure>
+    <Structure Id="OAR3">
+      <Code>9680</Code>
+      <Schema>FMA</Schema>
+      <SchemaVersion>3.2</SchemaVersion>
+      <Meaning>Spinal canal</Meaning>
+      <Color>4294967040</Color>
+      <Name>Spinalcanal</Name>
+    </Structure>
+    <Structure Id="OAR4">
+      <Code>20292</Code>
+      <Schema>FMA</Schema>
+      <SchemaVersion>3.2</SchemaVersion>
+      <Meaning>Oral cavity</Meaning>
+      <Color>4287572428</Color>
+      <Name>Oral cavity</Name>
+    </Structure>
+    <Structure Id="OAR5">
+      <Code>52748</Code>
+      <Schema>FMA</Schema>
+      <SchemaVersion>3.2</SchemaVersion>
+      <Meaning>Mandible</Meaning>
+      <Color>4280914636</Color>
+      <Name>Mandible</Name>
+    </Structure>
+    <Structure Id="OAR6">
+      <Code>59797</Code>
+      <Schema>FMA</Schema>
+      <SchemaVersion>3.2</SchemaVersion>
+      <Meaning>Parotid right</Meaning>
+      <Color>4283943977</Color>
+      <Name>Parotid right</Name>
+    </Structure>
+    <Structure Id="OAR7">
+      <Code>59798</Code>
+      <Schema>FMA</Schema>
+      <SchemaVersion>3.2</SchemaVersion>
+      <Meaning>Parotid left</Meaning>
+      <Color>4291600681</Color>
+      <Name>Parotid left</Name>
+    </Structure>
+    <Structure Id="OAR8">
+      <Code>59802</Code>
+      <Schema>FMA</Schema>
+      <SchemaVersion>3.2</SchemaVersion>
+      <Meaning>Submandibular gland right</Meaning>
+      <Color>4280902092</Color>
+      <Name>Submandibular gland right</Name>
+    </Structure>
+    <Structure Id="OAR9">
+      <Code>59803</Code>
+      <Schema>FMA</Schema>
+      <SchemaVersion>3.2</SchemaVersion>
+      <Meaning>Submandibular gland left</Meaning>
+      <Color>4291591721</Color>
+      <Name>Submandibular gland left</Name>
+    </Structure>
+    <Structure Id="OAR10">
+      <Code>79876</Code>
+      <Schema>FMA</Schema>
+      <SchemaVersion>3.2</SchemaVersion>
+      <Meaning>Brainstem</Meaning>
+      <Color>4291570011</Color>
+      <Name>Brainstem</Name>
+    </Structure>
+    <Structure Id="OAR11">
+      <Code>320436</Code>
+      <Schema>FMA</Schema>
+      <SchemaVersion>3.2</SchemaVersion>
+      <Meaning>Both parotids</Meaning>
+      <Color>4291577385</Color>
+      <Name>Both parotids</Name>
+    </Structure>
+  </OARs>
+  <Targets>
+    <Structure Id="Target1">
+      <Code>R-429EC</Code>
+      <Schema>SRT</Schema>
+      <SchemaVersion />
+      <Meaning>Planning target volume</Meaning>
+      <Color>4294901760</Color>
+      <Name>PTV</Name>
+    </Structure>
+    <Structure Id="Target2">
+      <Code>R-429E0</Code>
+      <Schema>SRT</Schema>
+      <SchemaVersion />
+      <Meaning>Gross tumor volume</Meaning>
+      <Color>4280900300</Color>
+      <Name>GTV</Name>
+    </Structure>
+    <Structure Id="Target3">
+      <Code>Boost</Code>
+      <Schema>99VMS_STRUCTCODE</Schema>
+      <SchemaVersion>1.0</SchemaVersion>
+      <Meaning>Boost volume</Meaning>
+      <Color>4280900044</Color>
+      <Name>Boost volume</Name>
+    </Structure>
+  </Targets>
+  <ControlRegions />
+  <TargetEvaluationPoints />
+  <Phases>
+    <Phase Id="1" Adaptive="true" Bolus="false" Stereotactic="true">
+      <TreatmentFrequency>
+        <OneSessionPerDay />
+      </TreatmentFrequency>
+      <PrescriptionTargets>
+        <PrescriptionTarget>
+          <StructureId>Target1</StructureId>
+          <FractionDoseGy>10</FractionDoseGy>
+          <QualityIndices />
+          <Objectives />
+        </PrescriptionTarget>
+        <PrescriptionTarget>
+          <StructureId>Target2</StructureId>
+          <FractionDoseGy>10</FractionDoseGy>
+          <QualityIndices />
+          <Objectives />
+        </PrescriptionTarget>
+      </PrescriptionTargets>
+      <Normalization>
+        <Type>NoNormalization</Type>
+      </Normalization>
+      <MotionManagement IsEnabled="false" />
+    </Phase>
+  </Phases>
+  <PrescribedSessions>
+    <Session Id="1">
+      <ReferencedPhase>1</ReferencedPhase>
+      <Imaging>None</Imaging>
+    </Session>
+    <Session Id="2">
+      <ReferencedPhase>1</ReferencedPhase>
+      <Imaging>None</Imaging>
+    </Session>
+    <Session Id="3">
+      <ReferencedPhase>1</ReferencedPhase>
+      <Imaging>None</Imaging>
+    </Session>
+    <Session Id="4">
+      <ReferencedPhase>1</ReferencedPhase>
+      <Imaging>None</Imaging>
+    </Session>
+    <Session Id="5">
+      <ReferencedPhase>1</ReferencedPhase>
+      <Imaging>None</Imaging>
+    </Session>
+  </PrescribedSessions>
+</TreatmentInstruction>

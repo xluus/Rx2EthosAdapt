@@ -1,0 +1,603 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TreatmentInstruction>
+  <SchemaVersion>2.0</SchemaVersion>
+  <Identifier>ea968a11-3977-4c8d-8714-c5189920cc0b</Identifier>
+  <DisplayName>ART_Prostate_5Fx_3625cGy+BST</DisplayName>
+  <AnatomicalRegion>Pelvis</AnatomicalRegion>
+  <AnatomicalSite>Prostate</AnatomicalSite>
+  <OARs>
+    <Structure Id="OAR1">
+      <Code>5018</Code>
+      <Schema>FMA</Schema>
+      <SchemaVersion>3.2</SchemaVersion>
+      <Meaning>Bones</Meaning>
+      <Color>4284623308</Color>
+      <Name>Bones</Name>
+    </Structure>
+    <Structure Id="OAR2">
+      <Code>9600</Code>
+      <Schema>FMA</Schema>
+      <SchemaVersion>3.2</SchemaVersion>
+      <Meaning>Prostate</Meaning>
+      <Color>4286458316</Color>
+      <Name>Prostate</Name>
+    </Structure>
+    <Structure Id="OAR3">
+      <Code>14544</Code>
+      <Schema>FMA</Schema>
+      <SchemaVersion>3.2</SchemaVersion>
+      <Meaning>Rectum</Meaning>
+      <Color>4280929481</Color>
+      <Name>Rectum</Name>
+    </Structure>
+    <Structure Id="OAR4">
+      <Code>15900</Code>
+      <Schema>FMA</Schema>
+      <SchemaVersion>3.2</SchemaVersion>
+      <Meaning>Urinary bladder</Meaning>
+      <Color>4288990249</Color>
+      <Name>Bladder</Name>
+    </Structure>
+    <Structure Id="OAR5">
+      <Code>19386</Code>
+      <Schema>FMA</Schema>
+      <SchemaVersion>3.2</SchemaVersion>
+      <Meaning>Seminal vesicle</Meaning>
+      <Color>4291570075</Color>
+      <Name>Seminal vesicle</Name>
+    </Structure>
+    <Structure Id="OAR6">
+      <Code>19614</Code>
+      <Schema>FMA</Schema>
+      <SchemaVersion>3.2</SchemaVersion>
+      <Meaning>Penile bulb</Meaning>
+      <Color>4285123625</Color>
+      <Name>Penile bulb</Name>
+    </Structure>
+    <Structure Id="OAR7">
+      <Code>32842</Code>
+      <Schema>FMA</Schema>
+      <SchemaVersion>3.2</SchemaVersion>
+      <Meaning>Femur head &amp; neck right</Meaning>
+      <Color>4291581481</Color>
+      <Name>Femur head &amp; neck right</Name>
+    </Structure>
+    <Structure Id="OAR8">
+      <Code>32843</Code>
+      <Schema>FMA</Schema>
+      <SchemaVersion>3.2</SchemaVersion>
+      <Meaning>Femur head &amp; neck left</Meaning>
+      <Color>4280929420</Color>
+      <Name>Femur head &amp; neck left</Name>
+    </Structure>
+    <Structure Id="OAR9">
+      <Code>19386_Proximal</Code>
+      <Schema>99VMS_STRUCTCODE</Schema>
+      <SchemaVersion>1.0</SchemaVersion>
+      <Meaning>Proximal seminal vesicle</Meaning>
+      <Color>4280917964</Color>
+      <Name>Proximal seminal vesicle</Name>
+    </Structure>
+    <Structure Id="OAR10">
+      <Code>19667</Code>
+      <Schema>FMA</Schema>
+      <SchemaVersion>3.2</SchemaVersion>
+      <Meaning>Urethra</Meaning>
+      <Color>4280923852</Color>
+      <Name>Urethra</Name>
+    </Structure>
+    <Structure Id="OAR11">
+      <Code>15703</Code>
+      <Schema>FMA</Schema>
+      <SchemaVersion>3.2</SchemaVersion>
+      <Meaning>Anal canal</Meaning>
+      <Color>4291598121</Color>
+      <Name>Anal canal</Name>
+    </Structure>
+  </OARs>
+  <Targets>
+    <Structure Id="Target1">
+      <Code>GTVp</Code>
+      <Schema>99VMS_STRUCTCODE</Schema>
+      <SchemaVersion>1.0</SchemaVersion>
+      <Meaning>Primary gross tumor volume</Meaning>
+      <Color>4285868492</Color>
+      <Name>GTV4200_Boost</Name>
+    </Structure>
+    <Structure Id="Target2">
+      <Code>R-429EC</Code>
+      <Schema>SRT</Schema>
+      <SchemaVersion />
+      <Meaning>Planning target volume</Meaning>
+      <Color>4294901760</Color>
+      <Name>PTV3625_Prost</Name>
+      <ContouringProtocol><![CDATA[<StructureArithmetic>
+  <AnisotropicMargin>
+    <Operands>
+      <Structure>
+        <Identifier>Target3</Identifier>
+        <ClassificationCode>
+          <Code>R-429EB</Code>
+          <Schema>SRT</Schema>
+          <SchemaVersion />
+          <Meaning>Clinical target volume</Meaning>
+        </ClassificationCode>
+      </Structure>
+    </Operands>
+    <NegativeXMargin>5</NegativeXMargin>
+    <NegativeYMargin>5</NegativeYMargin>
+    <NegativeZMargin>5</NegativeZMargin>
+    <PositiveXMargin>5</PositiveXMargin>
+    <PositiveYMargin>3</PositiveYMargin>
+    <PositiveZMargin>5</PositiveZMargin>
+  </AnisotropicMargin>
+</StructureArithmetic>
+]]></ContouringProtocol>
+    </Structure>
+    <Structure Id="Target3">
+      <Code>R-429EB</Code>
+      <Schema>SRT</Schema>
+      <SchemaVersion />
+      <Meaning>Clinical target volume</Meaning>
+      <Color>4280918220</Color>
+      <Name>CTV3600_Prost</Name>
+    </Structure>
+  </Targets>
+  <ControlRegions>
+    <Structure Id="ControlRegion1">
+      <Code>R-FE3B6</Code>
+      <Schema>SRT</Schema>
+      <SchemaVersion />
+      <Meaning>Bowel bag</Meaning>
+      <Color>4291570985</Color>
+      <Name>Bowel bag</Name>
+    </Structure>
+    <Structure Id="ControlRegion2">
+      <Code>HealthyTissue</Code>
+      <Schema>99VMS_STRUCTCODE</Schema>
+      <SchemaVersion>1.0</SchemaVersion>
+      <Meaning>Generic healthy tissue</Meaning>
+      <Color>4280929353</Color>
+      <Name>Calcifications</Name>
+    </Structure>
+    <Structure Id="ControlRegion3">
+      <Code>HealthyTissue</Code>
+      <Schema>99VMS_STRUCTCODE</Schema>
+      <SchemaVersion>1.0</SchemaVersion>
+      <Meaning>Generic healthy tissue</Meaning>
+      <Color>4280929353</Color>
+      <Name>Contour Boundary</Name>
+    </Structure>
+  </ControlRegions>
+  <TargetEvaluationPoints />
+  <Phases>
+    <Phase Id="1" Adaptive="true" Bolus="false" Stereotactic="true">
+      <TreatmentFrequency>
+        <OneSessionPerDay />
+      </TreatmentFrequency>
+      <PrescriptionTargets>
+        <PrescriptionTarget>
+          <StructureId>Target1</StructureId>
+          <FractionDoseGy>8.4</FractionDoseGy>
+          <QualityIndices />
+          <Objectives>
+            <Objective>
+              <ClinicalGoal>
+                <Type>VolumeDose</Type>
+                <Qualifier>ShouldBeMoreOrEqual</Qualifier>
+                <Volume>
+                  <Value>98</Value>
+                  <Unit>Relative</Unit>
+                </Volume>
+                <Dose>
+                  <Value>100</Value>
+                  <Unit>Relative</Unit>
+                </Dose>
+              </ClinicalGoal>
+              <AcceptableVariation>
+                <Type>VolumeDose</Type>
+                <Qualifier>ShouldBeMoreOrEqual</Qualifier>
+                <Volume>
+                  <Value>95</Value>
+                  <Unit>Relative</Unit>
+                </Volume>
+                <Dose>
+                  <Value>100</Value>
+                  <Unit>Relative</Unit>
+                </Dose>
+              </AcceptableVariation>
+              <Priority>1</Priority>
+            </Objective>
+            <Objective>
+              <ClinicalGoal>
+                <Type>DoseVolume</Type>
+                <Qualifier>ShouldBeLessOrEqual</Qualifier>
+                <Volume>
+                  <Value>0.03</Value>
+                  <Unit>Absolute</Unit>
+                </Volume>
+                <Dose>
+                  <Value>115.00000000000001</Value>
+                  <Unit>Relative</Unit>
+                </Dose>
+              </ClinicalGoal>
+              <Priority>2</Priority>
+            </Objective>
+          </Objectives>
+        </PrescriptionTarget>
+        <PrescriptionTarget>
+          <StructureId>Target2</StructureId>
+          <FractionDoseGy>7.25</FractionDoseGy>
+          <QualityIndices />
+          <Objectives>
+            <Objective>
+              <ClinicalGoal>
+                <Type>VolumeDose</Type>
+                <Qualifier>ShouldBeMoreOrEqual</Qualifier>
+                <Volume>
+                  <Value>98</Value>
+                  <Unit>Relative</Unit>
+                </Volume>
+                <Dose>
+                  <Value>100</Value>
+                  <Unit>Relative</Unit>
+                </Dose>
+              </ClinicalGoal>
+              <AcceptableVariation>
+                <Type>VolumeDose</Type>
+                <Qualifier>ShouldBeMoreOrEqual</Qualifier>
+                <Volume>
+                  <Value>95</Value>
+                  <Unit>Relative</Unit>
+                </Volume>
+                <Dose>
+                  <Value>100</Value>
+                  <Unit>Relative</Unit>
+                </Dose>
+              </AcceptableVariation>
+              <Priority>1</Priority>
+            </Objective>
+          </Objectives>
+        </PrescriptionTarget>
+      </PrescriptionTargets>
+      <PhaseOARObjectives>
+        <Objective>
+          <StructureId>OAR4</StructureId>
+          <ClinicalGoal>
+            <Type>VolumeDose</Type>
+            <Qualifier>ShouldBeLess</Qualifier>
+            <Volume>
+              <Value>5</Value>
+              <Unit>Absolute</Unit>
+            </Volume>
+            <Dose>
+              <Value>37</Value>
+              <Unit>Absolute</Unit>
+            </Dose>
+          </ClinicalGoal>
+          <AcceptableVariation>
+            <Type>VolumeDose</Type>
+            <Qualifier>ShouldBeLessOrEqual</Qualifier>
+            <Volume>
+              <Value>10</Value>
+              <Unit>Absolute</Unit>
+            </Volume>
+            <Dose>
+              <Value>37</Value>
+              <Unit>Absolute</Unit>
+            </Dose>
+          </AcceptableVariation>
+          <Priority>1</Priority>
+        </Objective>
+        <Objective>
+          <StructureId>OAR4</StructureId>
+          <ClinicalGoal>
+            <Type>VolumeDose</Type>
+            <Qualifier>ShouldBeLessOrEqual</Qualifier>
+            <Volume>
+              <Value>36</Value>
+              <Unit>Relative</Unit>
+            </Volume>
+            <Dose>
+              <Value>18.1</Value>
+              <Unit>Absolute</Unit>
+            </Dose>
+          </ClinicalGoal>
+          <AcceptableVariation>
+            <Type>VolumeDose</Type>
+            <Qualifier>ShouldBeLessOrEqual</Qualifier>
+            <Volume>
+              <Value>40</Value>
+              <Unit>Relative</Unit>
+            </Volume>
+            <Dose>
+              <Value>18.1</Value>
+              <Unit>Absolute</Unit>
+            </Dose>
+          </AcceptableVariation>
+          <Priority>1</Priority>
+        </Objective>
+        <Objective>
+          <StructureId>OAR3</StructureId>
+          <ClinicalGoal>
+            <Type>VolumeDose</Type>
+            <Qualifier>ShouldBeLess</Qualifier>
+            <Volume>
+              <Value>0.5</Value>
+              <Unit>Absolute</Unit>
+            </Volume>
+            <Dose>
+              <Value>36</Value>
+              <Unit>Absolute</Unit>
+            </Dose>
+          </ClinicalGoal>
+          <AcceptableVariation>
+            <Type>VolumeDose</Type>
+            <Qualifier>ShouldBeLessOrEqual</Qualifier>
+            <Volume>
+              <Value>1</Value>
+              <Unit>Absolute</Unit>
+            </Volume>
+            <Dose>
+              <Value>36</Value>
+              <Unit>Absolute</Unit>
+            </Dose>
+          </AcceptableVariation>
+          <Priority>1</Priority>
+        </Objective>
+        <Objective>
+          <StructureId>OAR3</StructureId>
+          <ClinicalGoal>
+            <Type>VolumeDose</Type>
+            <Qualifier>ShouldBeLess</Qualifier>
+            <Volume>
+              <Value>18</Value>
+              <Unit>Relative</Unit>
+            </Volume>
+            <Dose>
+              <Value>29</Value>
+              <Unit>Absolute</Unit>
+            </Dose>
+          </ClinicalGoal>
+          <AcceptableVariation>
+            <Type>VolumeDose</Type>
+            <Qualifier>ShouldBeLessOrEqual</Qualifier>
+            <Volume>
+              <Value>20</Value>
+              <Unit>Relative</Unit>
+            </Volume>
+            <Dose>
+              <Value>29</Value>
+              <Unit>Absolute</Unit>
+            </Dose>
+          </AcceptableVariation>
+          <Priority>1</Priority>
+        </Objective>
+        <Objective>
+          <StructureId>OAR3</StructureId>
+          <ClinicalGoal>
+            <Type>VolumeDose</Type>
+            <Qualifier>ShouldBeLess</Qualifier>
+            <Volume>
+              <Value>46</Value>
+              <Unit>Relative</Unit>
+            </Volume>
+            <Dose>
+              <Value>18.1</Value>
+              <Unit>Absolute</Unit>
+            </Dose>
+          </ClinicalGoal>
+          <AcceptableVariation>
+            <Type>VolumeDose</Type>
+            <Qualifier>ShouldBeLessOrEqual</Qualifier>
+            <Volume>
+              <Value>50</Value>
+              <Unit>Relative</Unit>
+            </Volume>
+            <Dose>
+              <Value>18.1</Value>
+              <Unit>Absolute</Unit>
+            </Dose>
+          </AcceptableVariation>
+          <Priority>1</Priority>
+        </Objective>
+        <Objective>
+          <StructureId>OAR6</StructureId>
+          <ClinicalGoal>
+            <Type>DoseVolume</Type>
+            <Qualifier>ShouldBeLess</Qualifier>
+            <Volume>
+              <Value>3</Value>
+              <Unit>Absolute</Unit>
+            </Volume>
+            <Dose>
+              <Value>19</Value>
+              <Unit>Absolute</Unit>
+            </Dose>
+          </ClinicalGoal>
+          <AcceptableVariation>
+            <Type>DoseVolume</Type>
+            <Qualifier>ShouldBeLessOrEqual</Qualifier>
+            <Volume>
+              <Value>3</Value>
+              <Unit>Absolute</Unit>
+            </Volume>
+            <Dose>
+              <Value>20</Value>
+              <Unit>Absolute</Unit>
+            </Dose>
+          </AcceptableVariation>
+          <Priority>2</Priority>
+        </Objective>
+        <Objective>
+          <StructureId>OAR10</StructureId>
+          <ClinicalGoal>
+            <Type>MaximumDose</Type>
+            <Qualifier>ShouldBeLessOrEqual</Qualifier>
+            <Volume>
+              <Value>0</Value>
+              <Unit>Absolute</Unit>
+            </Volume>
+            <Dose>
+              <Value>41.800000000000004</Value>
+              <Unit>Absolute</Unit>
+            </Dose>
+          </ClinicalGoal>
+          <AcceptableVariation>
+            <Type>MaximumDose</Type>
+            <Qualifier>ShouldBeLessOrEqual</Qualifier>
+            <Volume>
+              <Value>0</Value>
+              <Unit>Absolute</Unit>
+            </Volume>
+            <Dose>
+              <Value>42.800000000000004</Value>
+              <Unit>Absolute</Unit>
+            </Dose>
+          </AcceptableVariation>
+          <Priority>2</Priority>
+        </Objective>
+        <Objective>
+          <StructureId>ControlRegion1</StructureId>
+          <ClinicalGoal>
+            <Type>DoseVolume</Type>
+            <Qualifier>ShouldBeLess</Qualifier>
+            <Volume>
+              <Value>0.03</Value>
+              <Unit>Absolute</Unit>
+            </Volume>
+            <Dose>
+              <Value>29</Value>
+              <Unit>Absolute</Unit>
+            </Dose>
+          </ClinicalGoal>
+          <AcceptableVariation>
+            <Type>DoseVolume</Type>
+            <Qualifier>ShouldBeLessOrEqual</Qualifier>
+            <Volume>
+              <Value>0.03</Value>
+              <Unit>Absolute</Unit>
+            </Volume>
+            <Dose>
+              <Value>30</Value>
+              <Unit>Absolute</Unit>
+            </Dose>
+          </AcceptableVariation>
+          <Priority>3</Priority>
+        </Objective>
+        <Objective>
+          <StructureId>OAR8</StructureId>
+          <ClinicalGoal>
+            <Type>DoseVolume</Type>
+            <Qualifier>ShouldBeLess</Qualifier>
+            <Volume>
+              <Value>1</Value>
+              <Unit>Absolute</Unit>
+            </Volume>
+            <Dose>
+              <Value>19</Value>
+              <Unit>Absolute</Unit>
+            </Dose>
+          </ClinicalGoal>
+          <AcceptableVariation>
+            <Type>DoseVolume</Type>
+            <Qualifier>ShouldBeLessOrEqual</Qualifier>
+            <Volume>
+              <Value>1</Value>
+              <Unit>Absolute</Unit>
+            </Volume>
+            <Dose>
+              <Value>20</Value>
+              <Unit>Absolute</Unit>
+            </Dose>
+          </AcceptableVariation>
+          <Priority>3</Priority>
+        </Objective>
+        <Objective>
+          <StructureId>OAR7</StructureId>
+          <ClinicalGoal>
+            <Type>DoseVolume</Type>
+            <Qualifier>ShouldBeLess</Qualifier>
+            <Volume>
+              <Value>1</Value>
+              <Unit>Absolute</Unit>
+            </Volume>
+            <Dose>
+              <Value>19</Value>
+              <Unit>Absolute</Unit>
+            </Dose>
+          </ClinicalGoal>
+          <AcceptableVariation>
+            <Type>DoseVolume</Type>
+            <Qualifier>ShouldBeLessOrEqual</Qualifier>
+            <Volume>
+              <Value>1</Value>
+              <Unit>Absolute</Unit>
+            </Volume>
+            <Dose>
+              <Value>20</Value>
+              <Unit>Absolute</Unit>
+            </Dose>
+          </AcceptableVariation>
+          <Priority>3</Priority>
+        </Objective>
+        <Objective>
+          <StructureId>ControlRegion2</StructureId>
+          <ClinicalGoal>
+            <Type>DoseVolume</Type>
+            <Qualifier>ShouldBeLess</Qualifier>
+            <Volume>
+              <Value>0.03</Value>
+              <Unit>Absolute</Unit>
+            </Volume>
+            <Dose>
+              <Value>63</Value>
+              <Unit>Absolute</Unit>
+            </Dose>
+          </ClinicalGoal>
+        </Objective>
+        <Objective>
+          <StructureId>ControlRegion3</StructureId>
+          <ClinicalGoal>
+            <Type>DoseVolume</Type>
+            <Qualifier>ShouldBeLess</Qualifier>
+            <Volume>
+              <Value>0.03</Value>
+              <Unit>Absolute</Unit>
+            </Volume>
+            <Dose>
+              <Value>63</Value>
+              <Unit>Absolute</Unit>
+            </Dose>
+          </ClinicalGoal>
+        </Objective>
+      </PhaseOARObjectives>
+      <Normalization>
+        <Type>NoNormalization</Type>
+      </Normalization>
+      <MotionManagement IsEnabled="false" />
+    </Phase>
+  </Phases>
+  <PrescribedSessions>
+    <Session Id="1">
+      <ReferencedPhase>1</ReferencedPhase>
+      <Imaging>None</Imaging>
+    </Session>
+    <Session Id="2">
+      <ReferencedPhase>1</ReferencedPhase>
+      <Imaging>None</Imaging>
+    </Session>
+    <Session Id="3">
+      <ReferencedPhase>1</ReferencedPhase>
+      <Imaging>None</Imaging>
+    </Session>
+    <Session Id="4">
+      <ReferencedPhase>1</ReferencedPhase>
+      <Imaging>None</Imaging>
+    </Session>
+    <Session Id="5">
+      <ReferencedPhase>1</ReferencedPhase>
+      <Imaging>None</Imaging>
+    </Session>
+  </PrescribedSessions>
+</TreatmentInstruction>
