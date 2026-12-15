@@ -45,7 +45,7 @@ Enter **Region, Site, Laterality** (`Left`, `Right`, `Bilateral`, or `None`) sep
 [Anatomy] Abdomen, Liver, None
 ```
 
-Common examples *(full list available in **`Help / Examples`**)*:
+Common examples *(type after `[Anatomy]` for live alphabetical autocomplete; full 30-item list in **`Help / Examples`**)*:
 - `Head and Neck, Other Head and Neck, Bilateral`
 - `Thorax, Lung, Left` | `Thorax, Lung, Right` | `Thorax, Breast, Left` | `Thorax, Other Thorax, None`
 - `Abdomen, Liver, None` | `Abdomen, Pancreas, None` | `Abdomen, Kidney, Left` | `Abdomen, Adrenal Gland, Right`
@@ -53,32 +53,8 @@ Common examples *(full list available in **`Help / Examples`**)*:
 
 ---
 
-### 2. Priorities: `[P1]`, `[P2]`, `[P3]`, `[P4]`, `[RP]` *(Optional)*
-List structures separated by commas under `[P1]`, `[P2]`, `[P3]`, `[P4]`, or `[RP]` (Report Only):
-
-```text
-[P1] Bowel, BowelPRV, Stomach, StomachPRV, Duodenum, DuodenumPRV, Spinal Canal
-[P2]
-[P3] Aorta, Chestwall, Kidneys, Kidney_each, Liver-GTVs
-[RP]
-```
-
-- **Automatic defaults (if unlisted):**
-  - Unlisted **Targets** → **Priority 2**
-  - Unlisted **OARs / PRVs** → **Priority 4**
-- **Rx check for `[P1]`–`[P4]`:** Every structure typed under `[P1]`–`[P4]` is checked against the Rx (catching typos immediately).
-- **`[RP]` (Report Only):** Exports with no optimization priority. You can also list structures here that are *not* in the Rx—they will be added to the template without constraints.
-- **Group shortcuts:**
-  - `Targets`, `PTVs`, `GTVs`, `CTVs`
-  - **Combined paired organs (plural)** — matches the combined organ *only*:
-    `Kidneys`, `Lungs`, `Parotids`, `Breasts`, `Femurs`, `Hippocampi`, `Cochleas`
-  - **Individual paired organs (`_each`)** — matches Left and Right *only*:
-    `Kidney_each`, `Lung_each`, `Parotid_each`, `Breast_each`, `Femur_each`, `Hippocampus_each`, `Cochlea_each`
-
----
-
-### 3. `[Formula]` *(Optional)*
-Write one formula per line using `NewName = Expression`. Distances must be **whole numbers (integers) in `mm`** (e.g., `3 mm`), or **up to 1 decimal place in `cm`** (e.g., `0.3 cm` → `3 mm`).
+### 2. `[Formula]` *(Optional)*
+Write one formula per line using `NewName = Expression`. Start typing any structure name for live autocomplete from Rx (catalog XML names), active StructureSet, prior formula LHS, and built-in macros (`Tab`/`Enter` to accept, `Esc` to close, `Ctrl+Space` to show all). Distances must be **whole numbers (integers) in `mm`** (e.g., `3 mm`), or **up to 1 decimal place in `cm`** (e.g., `0.3 cm` → `3 mm`).
 
 | Operation | Example | Notes |
 |---|---|---|
@@ -96,6 +72,34 @@ Write one formula per line using `NewName = Expression`. Distances must be **who
 - **Targets on the right side are checked:** Any `GTV*`, `PTV*`, `ITV*`, or `CTV*` on the right side of `=` must match an existing structure in Eclipse (exact name, case-insensitive), exist in the Rx, or be created by an earlier formula line. Misspelled targets are flagged right away.
 - **OARs on the right side are created automatically:** If the Rx has `BowelPRV` but not `Bowel`, writing `BowelPRV = Bowel + 3 mm` automatically adds `Bowel` to the template. Unrecognized OAR names (not in the Ethos OAR catalog) are created as `Generic healthy tissue` with a notice in the final summary.
 - **Cropping to `BODY`:** Regular formulas are **not** automatically cropped to `BODY` (add `& BODY` explicitly if needed). Only `ContourRing` automatically crops to `BODY`.
+
+---
+
+### 3. Priorities: `[P1]`, `[P2]`, `[P3]`, `[P4]`, `[RP]` *(Optional)*
+List structures separated by commas under `[P1]`, `[P2]`, `[P3]`, `[P4]`, or `[RP]` (Report Only). Live autocomplete suggests structures from Rx, active StructureSet, `[Formula]` LHS, and priority group shortcuts:
+
+```text
+[P1] Bowel, BowelPRV, Stomach, StomachPRV, Duodenum, DuodenumPRV, Spinal Canal
+[P2]
+[P3] Aorta, Chestwall, Kidneys, Kidney_each, Liver-GTVs
+[P4]
+[RP]
+```
+
+- **Automatic defaults (if unlisted):**
+  - Unlisted **Targets** → **Priority 2**
+  - Unlisted **OARs / PRVs** → **Priority 4**
+- **Rx check for `[P1]`–`[P4]`:** Every structure typed under `[P1]`–`[P4]` is checked against the Rx (catching typos immediately).
+- **`[RP]` (Report Only):** Exports with no optimization priority. You can also list structures here that are *not* in the Rx—they will be added to the template without constraints.
+- **Recommended Paired Organ Names:**
+  - Kidney: `Kidney_L`, `Kidney_R`, `Kidney_each`, `Both Kidneys`
+  - Lung: `Lung_L`, `Lung_R`, `Lung_each`, `Both Lungs`
+- **Group shortcuts:**
+  - `Targets`, `PTVs`, `GTVs`, `CTVs`, `ITVs`
+  - **Combined paired organs (plural)** — matches the combined organ *only*:
+    `Kidneys`, `Lungs`, `Parotids`, `Breasts`, `Femurs`, `Hippocampi`, `Cochleas`
+  - **Individual paired organs (`_each`)** — matches Left and Right *only* (exports `*_L` and `*_R`):
+    `Kidney_each`, `Lung_each`, `Parotid_each`, `Breast_each`, `Femur_each`, `Hippocampus_each`, `Cochlea_each`
 
 ---
 
@@ -118,7 +122,7 @@ Write one formula per line using `NewName = Expression`. Distances must be **who
   Supported for **Kidney, Lung, Parotid, Breast, Femur (head & neck), Hippocampus, and Cochlea**:
   - **Combined** in Rx (e.g., `Kidneys`, `Kidneys_Combined`, `Lungs`, `Parotids`, `Breasts`, `Femurs`, `Hippocampi`, `Cochleas`) → Creates **3 organs** (Left, Right, and Combined) and places the constraints on the Combined organ.
   - **Each** in Rx (e.g., `Kidney_each`, `Kidneys (each)`, `Lung_each`) → Creates **2 organs** (Left and Right only) and applies the constraints to both sides.
-- **Auto-Derived `Liver-GTVs` & `Lungs-GTVs`:** If the Rx includes `Liver-GTVs` / `LiverEff` or `Lungs-GTVs` / `LungsEff` and you do not enter a custom formula, the script automatically creates the subtraction formula.
+- **Auto-Derived `Liver-GTVs`, `Lungs-GTVs` & `CHBT`:** If the Rx includes `Liver-GTVs` / `LiverEff`, `Lungs-GTVs` / `LungsEff`, or `CHBT` / `CentralHepatoBiliaryTract` / `CentralHepatoBiliaryTract(CHBT)` and you do not enter a custom formula, the script automatically creates the derivation formula (`CHBT` is standardized to `CHBT = Portal_Vein + 1.5 cm` and registers `Portal_Vein`).
 - **MVS Constraint Conversion:** Automatically converts MVS (Minimum Volume Spared) constraints (such as `mvs700cc < 1300cGy`) into Ethos `D(vol)cc` goals using volumes from Eclipse, including exact read-only overlap calculations for `Liver-GTVs` and `Lungs-GTVs` even if they are not contoured yet.
 - **Units, Decimals & Typos:** Converts all `cGy` doses to `Gy`, fixes leading-dot decimals (`D.01 cc` → `D0.01cc`), truncates values to 2 decimal places, and recognizes common Rx shorthands (`SpineCanal`, `Cord`, `LiverEff`).
 - **Clinic Colors:** Automatically assigns standard colors (PTVs = Magenta, GTV/ITV = Red, CTV = Orange, Liver = Green, Stomach = Cyan, Cord/Canal = Blue, Bowel = Brown, Duodenum = Yellow, ContourRing = Pink) and unique colors for all other organs.

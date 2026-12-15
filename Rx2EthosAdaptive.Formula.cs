@@ -1,3 +1,10 @@
+// ==============================================================================
+// Rx2EthosAdaptive.Formula.cs — Copyright (c) 2026 Xueyan Lu (MIT License)
+// DISCLAIMER: Provided "AS IS" without warranty of any kind. Not a medical device.
+// Users assume sole responsibility for testing, validation, and independent
+// verification prior to clinical use. The author assumes no responsibility or
+// liability for any clinical error. See Rx2EthosAdaptive.cs and LICENSE for details.
+// ==============================================================================
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -904,6 +911,34 @@ namespace VMS.TPS
             }
 
             lungsEffEntry.ArithmeticRoot = new XElement("StructureArithmetic", expr);
+        }
+
+        // If Rx contains CHBT / CentralHepatoBiliaryTract / CentralHepatoBiliaryTract(CHBT) without an explicit user [Formula],
+        // auto-register Portal_Vein (FMA 66645, Portal vein) and auto-generate: CHBT = Portal_Vein + 1.5 cm (15 mm uniform Margin).
+        private void ApplyChbtAutoFormulaFallback(StructureRegistry registry, List<string> messages)
+        {
+            EthosStructureEntry chbtEntry = registry.FindByName("CHBT");
+            if (chbtEntry == null || chbtEntry.ArithmeticRoot != null)
+                return;
+
+            EthosStructureEntry portalVeinEntry = registry.GetOrRegister("Portal_Vein", EthosCategory.OAR, isFormulaDerived: false, messages: messages);
+
+            XElement expr = new XElement("Margin",
+                new XElement("Operands", CreateStructureOperandXml(portalVeinEntry)),
+                new XElement("MarginValue", FormatIntMm(15.0)));
+
+            string validationError;
+            if (!ValidateEthosArithmeticTree(expr, out validationError))
+            {
+                messages.Add($"[{chbtEntry.Name}] -> Auto-formula skipped ({validationError}).");
+                return;
+            }
+
+            chbtEntry.ArithmeticRoot = new XElement("StructureArithmetic", expr);
+            if (messages != null)
+            {
+                messages.Add($"[{chbtEntry.Name}] -> Auto-generated formula: CHBT = Portal_Vein + 1.5 cm. Please double-check with MD, as not all MDs use the same CHBT margin formula.");
+            }
         }
 
         // Ethos Case Intersection only accepts two plain <Structure> operands (or cropping a valid operation to BODY).

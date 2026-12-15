@@ -1,3 +1,10 @@
+// ==============================================================================
+// Rx2EthosAdaptive.Catalog.cs — Copyright (c) 2026 Xueyan Lu (MIT License)
+// DISCLAIMER: Provided "AS IS" without warranty of any kind. Not a medical device.
+// Users assume sole responsibility for testing, validation, and independent
+// verification prior to clinical use. The author assumes no responsibility or
+// liability for any clinical error. See Rx2EthosAdaptive.cs and LICENSE for details.
+// ==============================================================================
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -90,7 +97,7 @@ namespace VMS.TPS
                 "99VMS_STRUCTCODE|60201_Both"  // Cochleas
             };
 
-            // Complete verified Ethos OAR catalog (89 OAR codes; Ethos XML takes precedence; Femur head & neck 32843/32842 ONLY)
+            // Complete verified Ethos OAR catalog (93 OAR codes; Ethos XML takes precedence; Femur head & neck 32843/32842 ONLY)
             private static readonly Dictionary<string, CodeDefinition> VerifiedOarCatalog = BuildVerifiedOarCatalog();
 
             // Fixed colors specified by user (every Planning target volume uses Magenta 4294902015)
@@ -323,6 +330,10 @@ namespace VMS.TPS
                 List<string> messages)
             {
                 string cleanName = NormalizeStructureName(name);
+                if (IsChbtAliasKey(NormalizeKey(cleanName)))
+                {
+                    cleanName = "CHBT";
+                }
                 EthosStructureEntry existing = FindByName(cleanName);
                 if (existing != null)
                     return existing;
@@ -552,11 +563,46 @@ namespace VMS.TPS
             {
                 Dictionary<string, CodeDefinition> map = new Dictionary<string, CodeDefinition>(StringComparer.OrdinalIgnoreCase);
 
+                Action<string, CodeDefinition> registerDerivedIfFree = (derivedAlias, def) =>
+                {
+                    string derivedKey = CanonicalAliasKey(derivedAlias);
+                    if (!string.IsNullOrEmpty(derivedKey) && !map.ContainsKey(derivedKey))
+                    {
+                        map[derivedKey] = def;
+                    }
+                };
+
                 Action<CodeDefinition, string[]> add = (def, aliases) =>
                 {
                     foreach (string alias in aliases)
                     {
                         map[CanonicalAliasKey(alias)] = def;
+                    }
+
+                    // Automatically support Rt/Lt laterality aliases for all Left/Right OARs
+                    // (e.g., Rt Kidney, Kidney Rt, Lt Kidney, Kidney Lt, Rt Lung, Lung Rt, etc.)
+                    foreach (string alias in aliases)
+                    {
+                        if (Regex.IsMatch(alias, @"\bLeft\b", RegexOptions.IgnoreCase))
+                        {
+                            registerDerivedIfFree(Regex.Replace(alias, @"\bLeft\b", "Lt", RegexOptions.IgnoreCase), def);
+                        }
+                        if (Regex.IsMatch(alias, @"\bRight\b", RegexOptions.IgnoreCase))
+                        {
+                            registerDerivedIfFree(Regex.Replace(alias, @"\bRight\b", "Rt", RegexOptions.IgnoreCase), def);
+                        }
+                        if (alias.EndsWith("_L", StringComparison.OrdinalIgnoreCase) && alias.Length > 2)
+                        {
+                            string stem = alias.Substring(0, alias.Length - 2);
+                            registerDerivedIfFree(stem + "_Lt", def);
+                            registerDerivedIfFree("Lt_" + stem, def);
+                        }
+                        if (alias.EndsWith("_R", StringComparison.OrdinalIgnoreCase) && alias.Length > 2)
+                        {
+                            string stem = alias.Substring(0, alias.Length - 2);
+                            registerDerivedIfFree(stem + "_Rt", def);
+                            registerDerivedIfFree("Rt_" + stem, def);
+                        }
                     }
                 };
 
@@ -602,13 +648,15 @@ namespace VMS.TPS
 
                 // --- Thorax ---
                 add(new CodeDefinition("3734", "FMA", "3.2", "Aorta"), new[] { "Aorta" });
+                add(new CodeDefinition("5906", "FMA", "3.2", "Brachial plexus"), new[] { "Brachial plexus", "BrachialPlexus", "BrachialPlex" });
                 add(new CodeDefinition("321497", "FMA", "3.2", "Breast left"), new[] { "Breast_L", "BreastL", "Breast left", "Left breast" });
                 add(new CodeDefinition("321496", "FMA", "3.2", "Breast right"), new[] { "Breast_R", "BreastR", "Breast right", "Right breast" });
                 add(new CodeDefinition("268893", "FMA", "3.2", "Both breasts"), new[] { "Both breasts", "Both_breasts", "Both breast", "Both_breast", "Breasts" });
                 add(new CodeDefinition("26660", "FMA", "3.2", "Bronchial tree"), new[] { "Bronchial tree", "BronchialTree", "PBT" });
-                add(new CodeDefinition("7405", "FMA", "3.2", "Main bronchus"), new[] { "Main bronchus", "MainBronchus" });
+                add(new CodeDefinition("7405", "FMA", "3.2", "Main bronchus"), new[] { "Main bronchus", "MainBronchus", "Bronchus" });
                 add(new CodeDefinition("7131", "FMA", "3.2", "Esophagus"), new[] { "Esophagus" });
                 add(new CodeDefinition("7088", "FMA", "3.2", "Heart"), new[] { "Heart" });
+                add(new CodeDefinition("3862", "FMA", "3.2", "Anterior interventricular branch of LCA"), new[] { "LAD", "Anterior interventricular branch of LCA", "A_LAD", "Left anterior descending" });
                 add(new CodeDefinition("7310", "FMA", "3.2", "Lung left"), new[] { "Lung_L", "LungL", "Lung left", "Left lung" });
                 add(new CodeDefinition("7309", "FMA", "3.2", "Lung right"), new[] { "Lung_R", "LungR", "Lung right", "Right lung" });
                 add(new CodeDefinition("68877", "FMA", "3.2", "Both lungs"), new[] { "Both lungs", "Both_lungs", "Both lung", "Both_lung", "Lungs" });
@@ -622,7 +670,7 @@ namespace VMS.TPS
                 add(new CodeDefinition("71331", "FMA", "3.2", "Set of ribs"), new[] { "Ribs", "Set of ribs", "Set of rips" });
                 add(new CodeDefinition("264793", "FMA", "3.2", "Set of left ribs"), new[] { "Ribs left", "Ribs_L", "RibsL", "Set of left ribs" });
                 add(new CodeDefinition("264792", "FMA", "3.2", "Set of right ribs"), new[] { "Ribs right", "Ribs_R", "RibsR", "Set of right ribs" });
-                add(new CodeDefinition("T-D3219", "SRT", "", "Great vessels of the heart"), new[] { "Great vessels", "GreatVessels", "Great vessels of the heart" });
+                add(new CodeDefinition("T-D3219", "SRT", "", "Great vessels of the heart"), new[] { "Great vessels", "GreatVessels", "GreatVes", "Great vessels of the heart" });
 
                 // --- Abdomen & Bowel ---
                 add(new CodeDefinition("7206", "FMA", "3.2", "Duodenum"), new[] { "Duodenum" });
@@ -646,6 +694,8 @@ namespace VMS.TPS
                 add(new CodeDefinition("14547", "FMA", "3.2", "Large bowel - descending colon"), new[] { "Descending colon", "DescendingColon", "Large bowel - descending colon" });
 
                 // --- Pelvis (Femur head & neck 32843/32842 ONLY — NO Femur whole 24475/24474) ---
+                add(new CodeDefinition("52590", "FMA", "3.2", "Cauda equina"), new[] { "Cauda equina", "CaudaEquina", "Cauda" });
+                add(new CodeDefinition("5909", "FMA", "3.2", "Sacral plexus"), new[] { "Sacral plexus", "SacralPlexus" });
                 add(new CodeDefinition("19386", "FMA", "3.2", "Seminal vesicle"), new[] { "Seminal vesicle", "SeminalVesicle" });
                 add(new CodeDefinition("19386_Proximal", "99VMS_STRUCTCODE", "1.0", "Proximal seminal vesicle"), new[] { "Proximal seminal vesicle", "ProximalSeminalVesicle" });
                 add(new CodeDefinition("19614", "FMA", "3.2", "Penile bulb"), new[] { "Penile bulb", "PenileBulb" });
@@ -667,6 +717,16 @@ namespace VMS.TPS
 
         #region 9. Paired Organs, Aliases & Utility Helpers
 
+        private static bool IsChbtAliasKey(string normalizedKey)
+        {
+            if (string.IsNullOrEmpty(normalizedKey))
+                return false;
+
+            return normalizedKey.Equals("chbt", StringComparison.OrdinalIgnoreCase) ||
+                   normalizedKey.Equals("centralhepatobiliarytract", StringComparison.OrdinalIgnoreCase) ||
+                   normalizedKey.Equals("centralhepatobiliarytract(chbt)", StringComparison.OrdinalIgnoreCase);
+        }
+
         private static bool IsFormulaDerivableName(string name)
         {
             if (string.IsNullOrWhiteSpace(name))
@@ -677,6 +737,9 @@ namespace VMS.TPS
             if (compact.Equals("smallbowelnon-duodenum", StringComparison.OrdinalIgnoreCase) ||
                 compact.Equals("smallbowel+duodenum", StringComparison.OrdinalIgnoreCase))
                 return false;
+
+            if (IsChbtAliasKey(compact))
+                return true;
 
             return name.IndexOf("PRV", StringComparison.OrdinalIgnoreCase) >= 0 ||
                    name.IndexOf("Ring", StringComparison.OrdinalIgnoreCase) >= 0 ||
@@ -886,6 +949,12 @@ namespace VMS.TPS
                 }
             }
 
+            if (IsChbtAliasKey(NormalizeKey(trimmed)))
+            {
+                results.Add("CHBT");
+                return results;
+            }
+
             // Preserve sanitized Rx typo names (e.g., SpineCanal / Spine_Canal / Cord / LiverEff / Lungs-GTVs)
             results.Add(NormalizeStructureName(trimmed));
             return results;
@@ -906,6 +975,8 @@ namespace VMS.TPS
                 key.Equals("lung-gtvs", StringComparison.OrdinalIgnoreCase) ||
                 key.Equals("lungs-gtvs", StringComparison.OrdinalIgnoreCase))
                 return "lungs-gtvs";
+            if (IsChbtAliasKey(key))
+                return "chbt";
 
             // Map composite organ aliases (plural / *combin* / Both_*) to their canonical composite key
             if (!IsFormulaDerivableName(name) && key.IndexOf("each", StringComparison.OrdinalIgnoreCase) < 0)

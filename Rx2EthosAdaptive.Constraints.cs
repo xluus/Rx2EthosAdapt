@@ -1,3 +1,10 @@
+// ==============================================================================
+// Rx2EthosAdaptive.Constraints.cs — Copyright (c) 2026 Xueyan Lu (MIT License)
+// DISCLAIMER: Provided "AS IS" without warranty of any kind. Not a medical device.
+// Users assume sole responsibility for testing, validation, and independent
+// verification prior to clinical use. The author assumes no responsibility or
+// liability for any clinical error. See Rx2EthosAdaptive.cs and LICENSE for details.
+// ==============================================================================
 using System;
 using System.Collections;
 using System.Collections.Generic;
