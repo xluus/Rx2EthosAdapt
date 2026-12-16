@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows;
@@ -118,6 +119,7 @@ namespace VMS.TPS
             int exportedCount = 0;
             List<string> allMessages = new List<string>();
             List<string> savedFiles = new List<string>();
+            string lastSubmittedRawNotes = null;
 
             foreach (RTPrescription rx in new[] { selectedCandidate.Prescription })
             {
@@ -141,6 +143,8 @@ namespace VMS.TPS
                 string rxReferenceText = BuildRxReferenceSummary(rx, rxName, rxFractions);
                 RxValidationContext rxValidationContext = BuildRxValidationContext(rx, rxFractions, context.StructureSet);
                 List<string> autocompleteBaseStructures = BuildAutocompleteBaseStructures(rx, context.StructureSet);
+                string patientRxHash = ComputePatientRxHash(context.Patient.Id, rx.Id);
+                string savedLastInput = TryLoadLastInputForKey(patientRxHash);
 
                 // 3. Unified WPF Window: Top Pre-Check Expander + Rx Reference + GridSplitter + Editor + Inline Dry-Run Validation
                 InputDialogResult dialogOutcome = ShowInputDialog(
@@ -148,12 +152,16 @@ namespace VMS.TPS
                     rxReferenceText,
                     preCheckIssues,
                     autocompleteBaseStructures,
+                    savedLastInput,
                     rawText => RunFullInputDryRun(rawText, rx, rxFractions, context.StructureSet, rxValidationContext));
 
                 if (dialogOutcome == null || dialogOutcome.FilteredNotes == null)
                 {
                     continue;
                 }
+
+                lastSubmittedRawNotes = dialogOutcome.RawNotesText;
+                TrySaveLastInputForKey(patientRxHash, dialogOutcome.RawNotesText);
 
                 List<string> rxMessages = new List<string>();
                 if (dialogOutcome.SkippableWarnings != null)
@@ -221,7 +229,7 @@ namespace VMS.TPS
             }
 
             // 6. Copyable scrollable Export Summary window
-            ShowExportSummaryDialog(exportedCount, savedFiles, allMessages);
+            ShowExportSummaryDialog(exportedCount, savedFiles, allMessages, lastSubmittedRawNotes);
         }
 
         #endregion
@@ -653,6 +661,8 @@ namespace VMS.TPS
             public HashSet<string> RxOarSingleInstanceCodeKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             public HashSet<string> RxTargetExactNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             public HashSet<string> StructureSetExactIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            public HashSet<string> StructureSetCanonicalKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            public HashSet<string> StructureSetOarSingleInstanceCodeKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             public List<string> StructureSetTargetIds = new List<string>();
             public List<string> RxTargetNames = new List<string>();
 
@@ -670,6 +680,36 @@ namespace VMS.TPS
                 if (cat != EthosCategory.Target && !StructureRegistry.IsMultiInstanceAllowed(code))
                 {
                     if (RxOarSingleInstanceCodeKeys.Contains(StructureRegistry.GetCodeKey(code)))
+                        return true;
+                }
+
+                return false;
+            }
+
+            // Checks whether a non-target structure exists in Rx OR active StructureSet
+            // (supports exact IDs, normalized OAR aliases like Rt_Lung -> Lung_R, and single-instance catalog codes).
+            public bool ContainsFormulaSourceStructure(string rawName)
+            {
+                if (string.IsNullOrWhiteSpace(rawName))
+                    return false;
+
+                string trimmed = rawName.Trim();
+                if (trimmed.Equals("BODY", StringComparison.OrdinalIgnoreCase) ||
+                    trimmed.Equals("External", StringComparison.OrdinalIgnoreCase))
+                    return true;
+
+                if (ContainsStructure(trimmed) || ContainsExactStructureSetId(trimmed))
+                    return true;
+
+                string clean = NormalizeStructureName(trimmed);
+                if (StructureSetCanonicalKeys.Contains(CanonicalAliasKey(clean)))
+                    return true;
+
+                EthosCategory cat;
+                CodeDefinition code = StructureRegistry.PreviewCodeForName(clean, isFromOarList: true, isFormulaDerived: false, out cat);
+                if (cat != EthosCategory.Target && !StructureRegistry.IsMultiInstanceAllowed(code))
+                {
+                    if (StructureSetOarSingleInstanceCodeKeys.Contains(StructureRegistry.GetCodeKey(code)))
                         return true;
                 }
 
@@ -700,6 +740,25 @@ namespace VMS.TPS
             RxValidationContext ctx = new RxValidationContext();
             HashSet<string> validLeveledTargets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
+            Action<string, HashSet<string>, HashSet<string>> registerCanonicalAndCode = (rawOar, keySet, codeSet) =>
+            {
+                if (string.IsNullOrWhiteSpace(rawOar))
+                    return;
+
+                string clean = NormalizeStructureName(rawOar);
+                if (string.IsNullOrWhiteSpace(clean))
+                    return;
+
+                keySet.Add(CanonicalAliasKey(clean));
+
+                EthosCategory cat;
+                CodeDefinition code = StructureRegistry.PreviewCodeForName(clean, isFromOarList: true, isFormulaDerived: false, out cat);
+                if (cat != EthosCategory.Target && !StructureRegistry.IsMultiInstanceAllowed(code))
+                {
+                    codeSet.Add(StructureRegistry.GetCodeKey(code));
+                }
+            };
+
             if (activeStructureSet != null && activeStructureSet.Structures != null)
             {
                 foreach (Structure s in activeStructureSet.Structures)
@@ -708,9 +767,28 @@ namespace VMS.TPS
                         continue;
                     string exactId = s.Id.Trim();
                     ctx.StructureSetExactIds.Add(exactId);
-                    if (IsTargetStructureName(exactId) && !ctx.StructureSetTargetIds.Any(x => x.Equals(exactId, StringComparison.OrdinalIgnoreCase)))
+                    ctx.StructureSetCanonicalKeys.Add(CanonicalAliasKey(NormalizeStructureName(exactId)));
+
+                    if (IsTargetStructureName(exactId))
                     {
-                        ctx.StructureSetTargetIds.Add(exactId);
+                        if (!ctx.StructureSetTargetIds.Any(x => x.Equals(exactId, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            ctx.StructureSetTargetIds.Add(exactId);
+                        }
+                    }
+                    else
+                    {
+                        PairedOrganSpec ssCompositePair;
+                        List<string> ssExpanded = ExpandAndNormalizeOarNames(exactId, out ssCompositePair);
+                        if (ssCompositePair != null)
+                        {
+                            registerCanonicalAndCode(ssCompositePair.LeftName, ctx.StructureSetCanonicalKeys, ctx.StructureSetOarSingleInstanceCodeKeys);
+                            registerCanonicalAndCode(ssCompositePair.RightName, ctx.StructureSetCanonicalKeys, ctx.StructureSetOarSingleInstanceCodeKeys);
+                        }
+                        foreach (string ssName in ssExpanded)
+                        {
+                            registerCanonicalAndCode(ssName, ctx.StructureSetCanonicalKeys, ctx.StructureSetOarSingleInstanceCodeKeys);
+                        }
                     }
                 }
             }
@@ -764,6 +842,12 @@ namespace VMS.TPS
                 {
                     PairedOrganSpec compositePair;
                     List<string> expanded = ExpandAndNormalizeOarNames(oar.OrganAtRiskId, out compositePair);
+
+                    if (compositePair != null)
+                    {
+                        registerCanonicalAndCode(compositePair.LeftName, ctx.StructureSetCanonicalKeys, ctx.StructureSetOarSingleInstanceCodeKeys);
+                        registerCanonicalAndCode(compositePair.RightName, ctx.StructureSetCanonicalKeys, ctx.StructureSetOarSingleInstanceCodeKeys);
+                    }
 
                     foreach (string oarName in expanded)
                     {
@@ -906,6 +990,81 @@ namespace VMS.TPS
         {
             public ParsedUserNotes FilteredNotes;
             public List<string> SkippableWarnings = new List<string>();
+            public string RawNotesText = string.Empty;
+        }
+
+        // One-way SHA-256 key of Patient.Id + Rx.Id so no MRN/PHI is written to %LocalAppData%
+        private static string ComputePatientRxHash(string patientId, string rxId)
+        {
+            string combined = $"{(patientId ?? string.Empty).Trim()}|{(rxId ?? string.Empty).Trim()}";
+            using (SHA256 sha = SHA256.Create())
+            {
+                byte[] bytes = sha.ComputeHash(Encoding.UTF8.GetBytes(combined));
+                StringBuilder sb = new StringBuilder(bytes.Length * 2);
+                foreach (byte b in bytes)
+                {
+                    sb.Append(b.ToString("x2", CultureInfo.InvariantCulture));
+                }
+                return sb.ToString();
+            }
+        }
+
+        private static string GetLastInputFilePath()
+        {
+            string appData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            return Path.Combine(appData, "Rx2EthosAdaptive", "last_input.txt");
+        }
+
+        // Returns the last saved editor text ONLY when the stored SHA-256 hash matches the current patient & Rx.
+        private static string TryLoadLastInputForKey(string expectedHash, string overrideFilePath = null)
+        {
+            if (string.IsNullOrWhiteSpace(expectedHash))
+                return null;
+
+            try
+            {
+                string path = string.IsNullOrWhiteSpace(overrideFilePath) ? GetLastInputFilePath() : overrideFilePath;
+                if (!File.Exists(path))
+                    return null;
+
+                string content = File.ReadAllText(path, Encoding.UTF8);
+                int nlIdx = content.IndexOf('\n');
+                if (nlIdx < 0)
+                    return null;
+
+                string storedHash = content.Substring(0, nlIdx).Trim();
+                if (!storedHash.Equals(expectedHash.Trim(), StringComparison.OrdinalIgnoreCase))
+                    return null;
+
+                string body = content.Substring(nlIdx + 1);
+                return string.IsNullOrWhiteSpace(body) ? null : body;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static void TrySaveLastInputForKey(string hash, string rawNotesText, string overrideFilePath = null)
+        {
+            if (string.IsNullOrWhiteSpace(hash) || string.IsNullOrWhiteSpace(rawNotesText))
+                return;
+
+            try
+            {
+                string path = string.IsNullOrWhiteSpace(overrideFilePath) ? GetLastInputFilePath() : overrideFilePath;
+                string dir = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+                {
+                    Directory.CreateDirectory(dir);
+                }
+
+                File.WriteAllText(path, hash.Trim() + "\n" + rawNotesText, new UTF8Encoding(false));
+            }
+            catch
+            {
+                // Ignore local profile write errors (e.g., locked or read-only Citrix folder)
+            }
         }
 
         // Complete alphabetically sorted Ethos [Anatomy] presets for live editor autocomplete
@@ -945,28 +1104,26 @@ namespace VMS.TPS
 
         private static readonly string[] FormulaBuiltInAutocompleteTokens = new[]
         {
-            "AsymMargin", "AxisSymMargin", "BODY",
+            "BODY",
             "CTV[i]", "CTVs",
             "GTV[i]", "GTVs",
-            "ITVs",
+            "ITV[i]", "ITVs",
             "PTV[i]", "PTVs",
-            "Ring", "Targets"
+            "Targets"
         };
 
-        private static readonly string[] PriorityBuiltInAutocompleteTokens = new[]
+        private static readonly AutocompleteCandidate[] FormulaFunctionSnippetCandidates = new[]
         {
-            "Breast_each", "Breasts",
-            "Cochlea_each", "Cochleas",
-            "CTVs",
-            "Femur_each", "Femurs",
-            "GTVs",
-            "Hippocampi", "Hippocampus_each",
-            "ITVs",
-            "Kidney_each", "Kidneys",
-            "Lung_each", "Lungs",
-            "Parotid_each", "Parotids",
-            "PTVs",
-            "Targets"
+            CreateSnippetCandidate("AsymMargin(${Structure}, L=${0mm}, R=${0mm}, A=${0mm}, P=${0mm}, S=${0mm}, I=${0mm})"),
+            CreateSnippetCandidate("AxisSymMargin(${Structure}, Lat=${0mm}, AP=${0mm}, SI=${0mm})"),
+            CreateSnippetCandidate("Ring(${Structure}, ${inner_mm}, ${outer_mm})")
+        };
+
+        private static readonly AutocompleteCandidate[] FormulaIterativePtvSnippetCandidates = new[]
+        {
+            CreateSnippetCandidate("PTV[i] = GTV[i] + ${0} mm", "PTV[i] = 1_GTV"),
+            CreateSnippetCandidate("PTV[i] = CTV[i] + ${0} mm", "PTV[i] = 2_CTV"),
+            CreateSnippetCandidate("PTV[i] = ITV[i] + ${0} mm", "PTV[i] = 3_ITV")
         };
 
         private enum AutocompleteSection
@@ -977,13 +1134,191 @@ namespace VMS.TPS
             Priority
         }
 
+        private class SnippetTabStop
+        {
+            public int RelativeStart;
+            public int Length;
+        }
+
+        private class AutocompleteCandidate
+        {
+            public string DisplayText = string.Empty;
+            public string InsertText = string.Empty;
+            public string SortKey = string.Empty;
+            public List<SnippetTabStop> TabStops;
+
+            public bool HasTabStops
+            {
+                get { return TabStops != null && TabStops.Count > 0; }
+            }
+
+            public override string ToString()
+            {
+                return DisplayText;
+            }
+        }
+
+        private class SnippetField
+        {
+            public int Start;
+            public int Length;
+            public int End
+            {
+                get { return Start + Length; }
+            }
+        }
+
+        private class ActiveSnippetSession
+        {
+            public int RangeStart;
+            public int RangeEnd;
+            public List<SnippetField> Fields = new List<SnippetField>();
+            public int CurrentFieldIndex;
+
+            public static ActiveSnippetSession Create(int insertOffset, AutocompleteCandidate candidate)
+            {
+                if (candidate == null || !candidate.HasTabStops)
+                    return null;
+
+                ActiveSnippetSession session = new ActiveSnippetSession
+                {
+                    RangeStart = insertOffset,
+                    RangeEnd = insertOffset + candidate.InsertText.Length,
+                    CurrentFieldIndex = 0
+                };
+
+                foreach (SnippetTabStop stop in candidate.TabStops)
+                {
+                    session.Fields.Add(new SnippetField
+                    {
+                        Start = insertOffset + stop.RelativeStart,
+                        Length = stop.Length
+                    });
+                }
+
+                return session;
+            }
+
+            public bool IsExactFieldSelection(int selStart, int selLength)
+            {
+                foreach (SnippetField f in Fields)
+                {
+                    if (f.Start == selStart && f.Length == selLength)
+                        return true;
+                }
+                return false;
+            }
+
+            public int FindContainingFieldIndex(int selStart, int selEnd)
+            {
+                for (int i = 0; i < Fields.Count; i++)
+                {
+                    if (selStart >= Fields[i].Start && selEnd <= Fields[i].End)
+                        return i;
+                }
+                return -1;
+            }
+
+            public bool ApplyEdit(int offset, int removedLength, int addedLength)
+            {
+                int oldEnd = offset + removedLength;
+                int delta = addedLength - removedLength;
+
+                // Edit outside snippet bounds cancels the active session
+                if (offset < RangeStart || oldEnd > RangeEnd)
+                    return false;
+
+                int containingIdx = FindContainingFieldIndex(offset, oldEnd);
+                if (containingIdx >= 0)
+                {
+                    Fields[containingIdx].Length += delta;
+                    if (Fields[containingIdx].Length < 0)
+                        return false;
+
+                    for (int i = containingIdx + 1; i < Fields.Count; i++)
+                    {
+                        Fields[i].Start += delta;
+                    }
+                    RangeEnd += delta;
+                    CurrentFieldIndex = containingIdx;
+                    return RangeEnd >= RangeStart;
+                }
+
+                // Edit between fields: cancel if it partially crosses any field boundary
+                for (int i = 0; i < Fields.Count; i++)
+                {
+                    SnippetField f = Fields[i];
+                    if (offset < f.End && oldEnd > f.Start)
+                        return false;
+                }
+
+                for (int i = 0; i < Fields.Count; i++)
+                {
+                    if (Fields[i].Start >= oldEnd)
+                        Fields[i].Start += delta;
+                }
+                RangeEnd += delta;
+                return RangeEnd >= RangeStart;
+            }
+        }
+
+        private static AutocompleteCandidate CreatePlainCandidate(string text)
+        {
+            return new AutocompleteCandidate
+            {
+                DisplayText = text,
+                InsertText = text,
+                SortKey = text
+            };
+        }
+
+        private static AutocompleteCandidate CreateSnippetCandidate(string markedTemplate, string sortKey = null)
+        {
+            StringBuilder sb = new StringBuilder();
+            List<SnippetTabStop> stops = new List<SnippetTabStop>();
+
+            int i = 0;
+            while (i < markedTemplate.Length)
+            {
+                if (i + 1 < markedTemplate.Length && markedTemplate[i] == '$' && markedTemplate[i + 1] == '{')
+                {
+                    int closeBrace = markedTemplate.IndexOf('}', i + 2);
+                    if (closeBrace > i + 2)
+                    {
+                        string placeholder = markedTemplate.Substring(i + 2, closeBrace - (i + 2));
+                        int relStart = sb.Length;
+                        sb.Append(placeholder);
+                        stops.Add(new SnippetTabStop
+                        {
+                            RelativeStart = relStart,
+                            Length = placeholder.Length
+                        });
+                        i = closeBrace + 1;
+                        continue;
+                    }
+                }
+
+                sb.Append(markedTemplate[i]);
+                i++;
+            }
+
+            string text = sb.ToString();
+            return new AutocompleteCandidate
+            {
+                DisplayText = text,
+                InsertText = text,
+                SortKey = string.IsNullOrEmpty(sortKey) ? text : sortKey,
+                TabStops = stops
+            };
+        }
+
         private class AutocompleteQuery
         {
             public AutocompleteSection Section = AutocompleteSection.None;
             public int TokenStart;
             public int TokenLength;
             public string Prefix = string.Empty;
-            public List<string> Candidates = new List<string>();
+            public List<AutocompleteCandidate> Candidates = new List<AutocompleteCandidate>();
         }
 
         // Collects catalog-transferred XML structure names from Rx and active StructureSet for editor autocomplete
@@ -1081,6 +1416,85 @@ namespace VMS.TPS
 
             results.Sort(StringComparer.OrdinalIgnoreCase);
             return results;
+        }
+
+        // Builds only the priority group shortcuts applicable to the given patient structure list
+        // (e.g., Lung_each/Lungs only when lung structures exist; CTVs/ITVs/GTVs/PTVs/Targets only when matching targets exist).
+        private static List<string> BuildApplicablePriorityGroupShortcuts(IEnumerable<string> availableStructures)
+        {
+            List<string> shortcuts = new List<string>();
+            if (availableStructures == null)
+                return shortcuts;
+
+            HashSet<string> canonicalSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            HashSet<string> singleCodeKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            List<string> targetNames = new List<string>();
+
+            foreach (string raw in availableStructures)
+            {
+                if (string.IsNullOrWhiteSpace(raw))
+                    continue;
+
+                string clean = NormalizeStructureName(raw);
+                if (string.IsNullOrWhiteSpace(clean))
+                    continue;
+
+                canonicalSet.Add(CanonicalAliasKey(clean));
+                if (IsTargetStructureName(clean))
+                {
+                    targetNames.Add(clean);
+                }
+                else
+                {
+                    EthosCategory cat;
+                    CodeDefinition code = StructureRegistry.PreviewCodeForName(clean, isFromOarList: true, isFormulaDerived: false, out cat);
+                    if (cat != EthosCategory.Target && !StructureRegistry.IsMultiInstanceAllowed(code))
+                    {
+                        singleCodeKeys.Add(StructureRegistry.GetCodeKey(code));
+                    }
+                }
+            }
+
+            if (DoesTargetMacroMatchAny("Targets", targetNames)) shortcuts.Add("Targets");
+            if (DoesTargetMacroMatchAny("PTVs", targetNames)) shortcuts.Add("PTVs");
+            if (DoesTargetMacroMatchAny("GTVs", targetNames)) shortcuts.Add("GTVs");
+            if (DoesTargetMacroMatchAny("CTVs", targetNames)) shortcuts.Add("CTVs");
+            if (DoesTargetMacroMatchAny("ITVs", targetNames)) shortcuts.Add("ITVs");
+
+            foreach (PairedOrganSpec spec in PairedOrgans)
+            {
+                bool hasLeftOrRight =
+                    canonicalSet.Contains(CanonicalAliasKey(spec.LeftName)) ||
+                    canonicalSet.Contains(CanonicalAliasKey(spec.RightName)) ||
+                    singleCodeKeys.Contains("FMA|" + spec.LeftCode) ||
+                    singleCodeKeys.Contains("FMA|" + spec.RightCode) ||
+                    singleCodeKeys.Contains("99VMS_STRUCTCODE|" + spec.LeftCode) ||
+                    singleCodeKeys.Contains("99VMS_STRUCTCODE|" + spec.RightCode);
+
+                bool hasComposite =
+                    canonicalSet.Contains(CanonicalAliasKey(spec.CompositeName)) ||
+                    spec.PluralExact.Any(pk => canonicalSet.Contains(pk)) ||
+                    singleCodeKeys.Contains(spec.CompositeSchema + "|" + spec.CompositeCode);
+
+                if (hasLeftOrRight || hasComposite)
+                {
+                    string eachLabel = char.ToUpperInvariant(spec.KeyPrefix[0]) + spec.KeyPrefix.Substring(1) + "_each";
+                    shortcuts.Add(eachLabel);
+                }
+
+                if (hasComposite)
+                {
+                    string pluralLabel;
+                    if (spec.KeyPrefix.Equals("hippocampus", StringComparison.OrdinalIgnoreCase))
+                        pluralLabel = "Hippocampi";
+                    else
+                        pluralLabel = char.ToUpperInvariant(spec.KeyPrefix[0]) + spec.KeyPrefix.Substring(1) + "s";
+
+                    shortcuts.Add(pluralLabel);
+                }
+            }
+
+            return shortcuts;
         }
 
         private static AutocompleteQuery BuildAutocompleteQuery(
@@ -1248,6 +1662,13 @@ namespace VMS.TPS
                 return query;
 
             int curLineStart = lineStarts[currentLineIdx];
+            int curLineEnd = (currentLineIdx + 1 < lineStarts.Count) ? lineStarts[currentLineIdx + 1] : text.Length;
+            int curLineContentEnd = curLineEnd;
+            while (curLineContentEnd > curLineStart && (text[curLineContentEnd - 1] == '\r' || text[curLineContentEnd - 1] == '\n'))
+            {
+                curLineContentEnd--;
+            }
+
             if (currentLineTagEnd >= 0 && caretIndex < currentLineTagEnd)
                 return query;
 
@@ -1296,44 +1717,96 @@ namespace VMS.TPS
             if (prefix.Length == 0 && !forceShowWhenEmpty)
                 return query;
 
-            List<string> pool;
+            // Detect whether caret is on a bare formula LHS (no '=' on the current line, and token is first on line)
+            bool isFormulaLhsWithoutEquals = false;
+            if (caretSection == AutocompleteSection.Formula)
+            {
+                bool hasEqualsOnLine = false;
+                for (int p = contentStart; p < curLineContentEnd; p++)
+                {
+                    if (!inCommentChar[p] && (text[p] == '=' || text[p] == '＝'))
+                    {
+                        hasEqualsOnLine = true;
+                        break;
+                    }
+                }
+
+                if (!hasEqualsOnLine)
+                {
+                    int firstTokenPos = contentStart;
+                    while (firstTokenPos < caretIndex && (text[firstTokenPos] == ' ' || text[firstTokenPos] == '\t'))
+                        firstTokenPos++;
+
+                    isFormulaLhsWithoutEquals = (tokenStart == firstTokenPos);
+                }
+            }
+
+            List<AutocompleteCandidate> pool = new List<AutocompleteCandidate>();
             if (caretSection == AutocompleteSection.Anatomy)
             {
-                pool = new List<string>(AnatomyAutocompletePresets);
+                foreach (string preset in AnatomyAutocompletePresets)
+                {
+                    pool.Add(CreatePlainCandidate(preset));
+                }
             }
             else
             {
                 HashSet<string> dedup = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                pool = new List<string>();
-                Action<IEnumerable<string>> addAll = items =>
+                Action<AutocompleteCandidate> addCandidate = cand =>
+                {
+                    if (cand != null && !string.IsNullOrWhiteSpace(cand.DisplayText) && dedup.Add(cand.DisplayText))
+                        pool.Add(cand);
+                };
+                Action<IEnumerable<string>> addAllPlain = items =>
                 {
                     if (items == null) return;
                     foreach (string item in items)
                     {
                         if (!string.IsNullOrWhiteSpace(item) && dedup.Add(item))
-                            pool.Add(item);
+                            pool.Add(CreatePlainCandidate(item));
                     }
                 };
 
-                addAll(baseStructures);
+                addAllPlain(baseStructures);
                 if (caretSection == AutocompleteSection.Formula)
                 {
-                    addAll(priorFormulaLhs);
-                    addAll(FormulaBuiltInAutocompleteTokens);
+                    addAllPlain(priorFormulaLhs);
+                    foreach (AutocompleteCandidate fnCand in FormulaFunctionSnippetCandidates)
+                    {
+                        addCandidate(fnCand);
+                    }
+                    if (isFormulaLhsWithoutEquals)
+                    {
+                        foreach (AutocompleteCandidate ptvCand in FormulaIterativePtvSnippetCandidates)
+                        {
+                            addCandidate(ptvCand);
+                        }
+                    }
+                    foreach (string token in FormulaBuiltInAutocompleteTokens)
+                    {
+                        // On a bare LHS, show the 3 full PTV[i] = ... templates instead of bare "PTV[i]"
+                        if (isFormulaLhsWithoutEquals && token.Equals("PTV[i]", StringComparison.OrdinalIgnoreCase))
+                            continue;
+                        addCandidate(CreatePlainCandidate(token));
+                    }
                 }
                 else
                 {
-                    addAll(allFormulaLhs);
-                    addAll(PriorityBuiltInAutocompleteTokens);
+                    // [P1]-[P4] and [RP]: same Rx + StructureSet base structures + [Formula] LHS + applicable patient group shortcuts
+                    addAllPlain(allFormulaLhs);
+                    List<string> prioritySource = new List<string>();
+                    if (baseStructures != null) prioritySource.AddRange(baseStructures);
+                    prioritySource.AddRange(allFormulaLhs);
+                    addAllPlain(BuildApplicablePriorityGroupShortcuts(prioritySource));
                 }
             }
 
-            List<string> matches = pool
-                .Where(item => string.IsNullOrEmpty(prefix) || item.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                .OrderBy(item => item, StringComparer.OrdinalIgnoreCase)
+            List<AutocompleteCandidate> matches = pool
+                .Where(item => string.IsNullOrEmpty(prefix) || item.DisplayText.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(item => item.SortKey, StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
-            if (!forceShowWhenEmpty && matches.Count == 1 && matches[0].Equals(prefix, StringComparison.OrdinalIgnoreCase))
+            if (!forceShowWhenEmpty && matches.Count == 1 && matches[0].DisplayText.Equals(prefix, StringComparison.OrdinalIgnoreCase))
             {
                 matches.Clear();
             }
@@ -1351,6 +1824,7 @@ namespace VMS.TPS
             string rxReferenceText,
             List<string> preCheckIssues,
             List<string> autocompleteBaseStructures,
+            string savedLastInputForThisRx,
             Func<string, DryRunValidationResult> dryRunValidator)
         {
             Window win = new Window
@@ -1465,7 +1939,7 @@ namespace VMS.TPS
             // -----------------------------------------------------------------
             GroupBox inputBox = new GroupBox
             {
-                Header = "Enter [Anatomy] (required), [Formula] (optional), and [P1]-[P4]/[RP] (optional) — type for autocomplete (Tab/Enter to accept, Esc to close, Ctrl+Space for all)",
+                Header = "Enter [Anatomy] (required), [Formula] (optional), and [P1]-[P4]/[RP] (optional) — autocomplete: Tab/Enter accept, Tab next field, Esc close, Ctrl+Space all",
                 Margin = new Thickness(0, 2, 0, 6)
             };
             TextBox notesEditor = new TextBox
@@ -1488,7 +1962,7 @@ namespace VMS.TPS
             {
                 MaxHeight = 210,
                 MinWidth = 260,
-                MaxWidth = 520,
+                MaxWidth = 600,
                 FontFamily = new FontFamily("Consolas"),
                 FontSize = 12,
                 Focusable = false,
@@ -1546,9 +2020,16 @@ namespace VMS.TPS
             root.Children.Add(valBorder);
 
             // -----------------------------------------------------------------
-            // Row 5: Bottom Action Bar (Left: Help; Right: Check / Skip / Generate / Cancel)
+            // Row 5: Bottom Action Bar (Left: Help / Load Last Input; Right: Generate / Skip / Cancel)
             // -----------------------------------------------------------------
             DockPanel bottomBar = new DockPanel { LastChildFill = false };
+
+            StackPanel leftBtns = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Left
+            };
+            DockPanel.SetDock(leftBtns, Dock.Left);
 
             Button btnHelp = new Button
             {
@@ -1557,8 +2038,22 @@ namespace VMS.TPS
                 Height = 30,
                 ToolTip = "Open syntax guide & examples for [Anatomy], [P1]-[RP], and [Formula]"
             };
-            DockPanel.SetDock(btnHelp, Dock.Left);
-            bottomBar.Children.Add(btnHelp);
+            leftBtns.Children.Add(btnHelp);
+
+            Button btnLoadLast = null;
+            if (!string.IsNullOrWhiteSpace(savedLastInputForThisRx))
+            {
+                btnLoadLast = new Button
+                {
+                    Content = "Load Last Input",
+                    Width = 120,
+                    Height = 30,
+                    Margin = new Thickness(8, 0, 0, 0),
+                    ToolTip = "Restore your last submitted input for this patient and prescription"
+                };
+                leftBtns.Children.Add(btnLoadLast);
+            }
+            bottomBar.Children.Add(leftBtns);
 
             StackPanel rightBtns = new StackPanel
             {
@@ -1567,23 +2062,15 @@ namespace VMS.TPS
             };
             DockPanel.SetDock(rightBtns, Dock.Right);
 
-            Button btnCheck = new Button
-            {
-                Content = "Check Input",
-                Width = 105,
-                Height = 30,
-                Margin = new Thickness(0, 0, 8, 0),
-                ToolTip = "Dry-run all priorities and formulas without exporting yet"
-            };
             Button btnSkipExport = new Button
             {
-                Content = "Skip Invalid & Export",
-                Width = 155,
+                Content = "Skip Invalid & Generate",
+                Width = 165,
                 Height = 30,
                 Margin = new Thickness(0, 0, 8, 0),
                 Visibility = Visibility.Collapsed,
                 Background = new SolidColorBrush(Color.FromRgb(255, 243, 205)),
-                ToolTip = "Skip the flagged invalid priority/formula lines and export the remaining valid XML"
+                ToolTip = "Skip the flagged invalid priority/formula lines and generate the remaining valid Ethos XML"
             };
             Button btnExport = new Button
             {
@@ -1600,7 +2087,6 @@ namespace VMS.TPS
                 IsCancel = true
             };
 
-            rightBtns.Children.Add(btnCheck);
             rightBtns.Children.Add(btnSkipExport);
             rightBtns.Children.Add(btnExport);
             rightBtns.Children.Add(btnCancel);
@@ -1626,9 +2112,35 @@ namespace VMS.TPS
                 helpWin.Show();
             };
 
-            // Live cursor-aware autocomplete state & handlers
+            // Live cursor-aware autocomplete & snippet tab-stop state & handlers
             AutocompleteQuery activeAutocomplete = null;
+            ActiveSnippetSession activeSnippet = null;
             bool suppressAutocomplete = false;
+            bool isProgrammaticEdit = false;
+
+            if (btnLoadLast != null)
+            {
+                btnLoadLast.Click += (s, e) =>
+                {
+                    suppressAutocomplete = true;
+                    isProgrammaticEdit = true;
+                    try
+                    {
+                        activeAutocomplete = null;
+                        activeSnippet = null;
+                        autocompletePopup.IsOpen = false;
+                        notesEditor.SelectAll();
+                        notesEditor.SelectedText = savedLastInputForThisRx;
+                        notesEditor.Select(notesEditor.Text.Length, 0);
+                    }
+                    finally
+                    {
+                        isProgrammaticEdit = false;
+                        suppressAutocomplete = false;
+                    }
+                    notesEditor.Focus();
+                };
+            }
 
             Action<bool> refreshAutocomplete = forceShow =>
             {
@@ -1638,6 +2150,15 @@ namespace VMS.TPS
                 string editorText = notesEditor.Text ?? string.Empty;
                 int caret = notesEditor.CaretIndex;
                 AutocompleteQuery q = BuildAutocompleteQuery(editorText, caret, autocompleteBaseStructures, forceShow);
+
+                // If user pressed Ctrl+Space while a snippet placeholder (e.g., "Structure") is highlighted,
+                // replace the entire highlighted placeholder upon accepting a candidate.
+                if (forceShow && activeSnippet != null && notesEditor.SelectionLength > 0 &&
+                    notesEditor.SelectionStart == q.TokenStart && q.TokenLength == 0 &&
+                    activeSnippet.IsExactFieldSelection(notesEditor.SelectionStart, notesEditor.SelectionLength))
+                {
+                    q.TokenLength = notesEditor.SelectionLength;
+                }
 
                 if (q.Section == AutocompleteSection.None || q.Candidates.Count == 0)
                 {
@@ -1661,9 +2182,9 @@ namespace VMS.TPS
                 autocompletePopup.IsOpen = true;
             };
 
-            Action<string> acceptAutocompleteItem = chosen =>
+            Action<AutocompleteCandidate> acceptAutocompleteItem = chosen =>
             {
-                if (activeAutocomplete == null || string.IsNullOrEmpty(chosen))
+                if (activeAutocomplete == null || chosen == null || string.IsNullOrEmpty(chosen.InsertText))
                     return;
 
                 string current = notesEditor.Text ?? string.Empty;
@@ -1671,14 +2192,30 @@ namespace VMS.TPS
                 int len = Math.Max(0, Math.Min(activeAutocomplete.TokenLength, current.Length - start));
 
                 suppressAutocomplete = true;
+                isProgrammaticEdit = true;
                 try
                 {
-                    string updated = current.Substring(0, start) + chosen + current.Substring(start + len);
-                    notesEditor.Text = updated;
-                    notesEditor.CaretIndex = start + chosen.Length;
+                    notesEditor.Select(start, len);
+                    notesEditor.SelectedText = chosen.InsertText;
+
+                    if (chosen.HasTabStops)
+                    {
+                        activeSnippet = ActiveSnippetSession.Create(start, chosen);
+                        SnippetField first = activeSnippet.Fields[0];
+                        notesEditor.Select(first.Start, first.Length);
+                    }
+                    else
+                    {
+                        if (activeSnippet != null && !activeSnippet.ApplyEdit(start, len, chosen.InsertText.Length))
+                        {
+                            activeSnippet = null;
+                        }
+                        notesEditor.Select(start + chosen.InsertText.Length, 0);
+                    }
                 }
                 finally
                 {
+                    isProgrammaticEdit = false;
                     suppressAutocomplete = false;
                 }
 
@@ -1696,37 +2233,138 @@ namespace VMS.TPS
                     return;
                 }
 
-                if (!autocompletePopup.IsOpen || autocompleteListBox.Items.Count == 0)
-                    return;
-
-                if (e.Key == Key.Down)
+                if (autocompletePopup.IsOpen && autocompleteListBox.Items.Count > 0)
                 {
-                    int next = (autocompleteListBox.SelectedIndex + 1) % autocompleteListBox.Items.Count;
-                    autocompleteListBox.SelectedIndex = next;
-                    autocompleteListBox.ScrollIntoView(autocompleteListBox.SelectedItem);
-                    e.Handled = true;
-                }
-                else if (e.Key == Key.Up)
-                {
-                    int prev = (autocompleteListBox.SelectedIndex - 1 + autocompleteListBox.Items.Count) % autocompleteListBox.Items.Count;
-                    autocompleteListBox.SelectedIndex = prev;
-                    autocompleteListBox.ScrollIntoView(autocompleteListBox.SelectedItem);
-                    e.Handled = true;
-                }
-                else if (e.Key == Key.Tab || e.Key == Key.Enter)
-                {
-                    string chosen = autocompleteListBox.SelectedItem as string;
-                    if (!string.IsNullOrEmpty(chosen))
+                    if (e.Key == Key.Down)
                     {
-                        acceptAutocompleteItem(chosen);
+                        int next = (autocompleteListBox.SelectedIndex + 1) % autocompleteListBox.Items.Count;
+                        autocompleteListBox.SelectedIndex = next;
+                        autocompleteListBox.ScrollIntoView(autocompleteListBox.SelectedItem);
                         e.Handled = true;
                     }
+                    else if (e.Key == Key.Up)
+                    {
+                        int prev = (autocompleteListBox.SelectedIndex - 1 + autocompleteListBox.Items.Count) % autocompleteListBox.Items.Count;
+                        autocompleteListBox.SelectedIndex = prev;
+                        autocompleteListBox.ScrollIntoView(autocompleteListBox.SelectedItem);
+                        e.Handled = true;
+                    }
+                    else if (e.Key == Key.Tab || e.Key == Key.Enter)
+                    {
+                        AutocompleteCandidate chosen = autocompleteListBox.SelectedItem as AutocompleteCandidate;
+                        if (chosen != null)
+                        {
+                            acceptAutocompleteItem(chosen);
+                            e.Handled = true;
+                        }
+                    }
+                    else if (e.Key == Key.Escape)
+                    {
+                        activeAutocomplete = null;
+                        autocompletePopup.IsOpen = false;
+                        e.Handled = true;
+                    }
+                    return;
                 }
-                else if (e.Key == Key.Escape)
+
+                // Snippet tab-stop navigation when autocomplete popup is closed
+                if (activeSnippet != null)
                 {
-                    activeAutocomplete = null;
-                    autocompletePopup.IsOpen = false;
-                    e.Handled = true;
+                    int textLen = (notesEditor.Text ?? string.Empty).Length;
+                    int selStart = notesEditor.SelectionStart;
+                    int selEnd = selStart + notesEditor.SelectionLength;
+
+                    if (e.Key == Key.Tab)
+                    {
+                        bool shift = (Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift;
+                        int containingIdx = activeSnippet.FindContainingFieldIndex(selStart, selEnd);
+                        int targetIdx;
+
+                        if (shift)
+                        {
+                            if (containingIdx >= 0)
+                            {
+                                targetIdx = Math.Max(0, containingIdx - 1);
+                            }
+                            else
+                            {
+                                targetIdx = 0;
+                                for (int i = activeSnippet.Fields.Count - 1; i >= 0; i--)
+                                {
+                                    if (activeSnippet.Fields[i].End <= selStart)
+                                    {
+                                        targetIdx = i;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                        else
+                        {
+                            if (containingIdx >= 0)
+                            {
+                                targetIdx = containingIdx + 1;
+                            }
+                            else
+                            {
+                                targetIdx = activeSnippet.Fields.Count;
+                                for (int i = 0; i < activeSnippet.Fields.Count; i++)
+                                {
+                                    if (activeSnippet.Fields[i].Start >= selEnd)
+                                    {
+                                        targetIdx = i;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+
+                        isProgrammaticEdit = true;
+                        try
+                        {
+                            if (targetIdx >= 0 && targetIdx < activeSnippet.Fields.Count)
+                            {
+                                SnippetField f = activeSnippet.Fields[targetIdx];
+                                int clampedStart = Math.Max(0, Math.Min(f.Start, textLen));
+                                int clampedLen = Math.Max(0, Math.Min(f.Length, textLen - clampedStart));
+                                activeSnippet.CurrentFieldIndex = targetIdx;
+                                notesEditor.Select(clampedStart, clampedLen);
+                            }
+                            else
+                            {
+                                int exitPos = Math.Max(0, Math.Min(activeSnippet.RangeEnd, textLen));
+                                activeSnippet = null;
+                                notesEditor.Select(exitPos, 0);
+                            }
+                        }
+                        finally
+                        {
+                            isProgrammaticEdit = false;
+                        }
+                        e.Handled = true;
+                    }
+                    else if (e.Key == Key.Enter)
+                    {
+                        // Exit single-line formula snippet cleanly at end of formula instead of splitting it across lines
+                        int exitPos = Math.Max(0, Math.Min(activeSnippet.RangeEnd, textLen));
+                        isProgrammaticEdit = true;
+                        try
+                        {
+                            activeSnippet = null;
+                            notesEditor.Select(exitPos, 0);
+                        }
+                        finally
+                        {
+                            isProgrammaticEdit = false;
+                        }
+                        e.Handled = true;
+                    }
+                    else if (e.Key == Key.Escape)
+                    {
+                        activeSnippet = null;
+                        notesEditor.Select(selEnd, 0);
+                        e.Handled = true;
+                    }
                 }
             };
 
@@ -1741,8 +2379,8 @@ namespace VMS.TPS
                 ListBoxItem lbi = dep as ListBoxItem;
                 if (lbi != null)
                 {
-                    string chosen = lbi.DataContext as string ?? lbi.Content as string;
-                    if (!string.IsNullOrEmpty(chosen))
+                    AutocompleteCandidate chosen = lbi.DataContext as AutocompleteCandidate ?? lbi.Content as AutocompleteCandidate;
+                    if (chosen != null)
                     {
                         acceptAutocompleteItem(chosen);
                         e.Handled = true;
@@ -1759,11 +2397,24 @@ namespace VMS.TPS
                 }
             };
 
+            notesEditor.SelectionChanged += (s, e) =>
+            {
+                if (isProgrammaticEdit || activeSnippet == null)
+                    return;
+
+                int selStart = notesEditor.SelectionStart;
+                int selEnd = selStart + notesEditor.SelectionLength;
+                if (selStart < activeSnippet.RangeStart || selEnd > activeSnippet.RangeEnd)
+                {
+                    activeSnippet = null;
+                }
+            };
+
             win.LocationChanged += (s, e) => { autocompletePopup.IsOpen = false; };
             win.SizeChanged += (s, e) => { autocompletePopup.IsOpen = false; };
             win.Deactivated += (s, e) => { autocompletePopup.IsOpen = false; };
 
-            // Hide stale "Skip Invalid & Export" button and refresh autocomplete whenever user edits text
+            // Reset validation button state, update snippet spans, and refresh autocomplete whenever user edits text
             notesEditor.TextChanged += (s, e) =>
             {
                 lastDryRun = null;
@@ -1771,10 +2422,38 @@ namespace VMS.TPS
                 {
                     btnSkipExport.Visibility = Visibility.Collapsed;
                 }
+                if (btnExport.Visibility != Visibility.Visible)
+                {
+                    btnExport.Visibility = Visibility.Visible;
+                }
+                if (!btnExport.IsEnabled)
+                {
+                    btnExport.IsEnabled = true;
+                }
+
+                if (!isProgrammaticEdit && activeSnippet != null)
+                {
+                    if (e.UndoAction == UndoAction.Undo || e.UndoAction == UndoAction.Redo)
+                    {
+                        activeSnippet = null;
+                    }
+                    else
+                    {
+                        foreach (TextChange change in e.Changes)
+                        {
+                            if (!activeSnippet.ApplyEdit(change.Offset, change.RemovedLength, change.AddedLength))
+                            {
+                                activeSnippet = null;
+                                break;
+                            }
+                        }
+                    }
+                }
+
                 refreshAutocomplete(false);
             };
 
-            Action<DryRunValidationResult, bool> displayValidationResult = (res, showGreenWhenClean) =>
+            Action<DryRunValidationResult> displayValidationResult = res =>
             {
                 if (res.FatalErrors.Count > 0)
                 {
@@ -1795,6 +2474,8 @@ namespace VMS.TPS
                     valExpander.IsExpanded = true;
                     valBorder.Visibility = Visibility.Visible;
                     btnSkipExport.Visibility = Visibility.Collapsed;
+                    btnExport.Visibility = Visibility.Visible;
+                    btnExport.IsEnabled = false;
                 }
                 else if (res.SkippableWarnings.Count > 0)
                 {
@@ -1805,37 +2486,21 @@ namespace VMS.TPS
                     valBorder.Background = new SolidColorBrush(Color.FromRgb(255, 248, 225));
                     valBorder.BorderBrush = new SolidColorBrush(Color.FromRgb(230, 162, 60));
                     valExpander.Foreground = new SolidColorBrush(Color.FromRgb(140, 82, 0));
-                    valExpander.Header = $"⚠ Validation found {res.SkippableWarnings.Count} issue(s) — fix above and re-check, or click 'Skip Invalid & Export'";
+                    valExpander.Header = $"⚠ Validation found {res.SkippableWarnings.Count} issue(s) — fix above and click 'Generate Ethos XML', or click 'Skip Invalid & Generate'";
                     valTextBox.Text = sb.ToString().TrimEnd();
                     valTextBox.Visibility = Visibility.Visible;
                     valExpander.IsExpanded = true;
                     valBorder.Visibility = Visibility.Visible;
+                    btnExport.Visibility = Visibility.Collapsed;
                     btnSkipExport.Visibility = Visibility.Visible;
-                }
-                else if (showGreenWhenClean)
-                {
-                    valBorder.Background = new SolidColorBrush(Color.FromRgb(232, 245, 233));
-                    valBorder.BorderBrush = new SolidColorBrush(Color.FromRgb(56, 142, 60));
-                    valExpander.Foreground = new SolidColorBrush(Color.FromRgb(27, 94, 32));
-                    valExpander.Header = "✓ All priorities and formulas passed dry-run validation — ready to generate Ethos XML";
-                    valTextBox.Text = string.Empty;
-                    valTextBox.Visibility = Visibility.Collapsed;
-                    valExpander.IsExpanded = false;
-                    valBorder.Visibility = Visibility.Visible;
-                    btnSkipExport.Visibility = Visibility.Collapsed;
                 }
                 else
                 {
                     valBorder.Visibility = Visibility.Collapsed;
                     btnSkipExport.Visibility = Visibility.Collapsed;
+                    btnExport.Visibility = Visibility.Visible;
+                    btnExport.IsEnabled = true;
                 }
-            };
-
-            btnCheck.Click += (s, e) =>
-            {
-                string currentText = notesEditor.Text ?? string.Empty;
-                lastDryRun = dryRunValidator(currentText);
-                displayValidationResult(lastDryRun, true);
             };
 
             btnExport.Click += (s, e) =>
@@ -1845,14 +2510,15 @@ namespace VMS.TPS
 
                 if (lastDryRun.FatalErrors.Count > 0 || lastDryRun.SkippableWarnings.Count > 0)
                 {
-                    displayValidationResult(lastDryRun, false);
+                    displayValidationResult(lastDryRun);
                     return;
                 }
 
                 finalOutcome = new InputDialogResult
                 {
                     FilteredNotes = lastDryRun.FilteredNotes,
-                    SkippableWarnings = new List<string>()
+                    SkippableWarnings = new List<string>(),
+                    RawNotesText = currentText
                 };
                 win.DialogResult = true;
                 win.Close();
@@ -1864,14 +2530,15 @@ namespace VMS.TPS
                 DryRunValidationResult res = lastDryRun ?? dryRunValidator(currentText);
                 if (res.FatalErrors.Count > 0)
                 {
-                    displayValidationResult(res, false);
+                    displayValidationResult(res);
                     return;
                 }
 
                 finalOutcome = new InputDialogResult
                 {
                     FilteredNotes = res.FilteredNotes,
-                    SkippableWarnings = new List<string>(res.SkippableWarnings)
+                    SkippableWarnings = new List<string>(res.SkippableWarnings),
+                    RawNotesText = currentText
                 };
                 win.DialogResult = true;
                 win.Close();
@@ -2018,7 +2685,7 @@ Supported syntax & examples:
 === 3. Priorities: [P1], [P2], [P3], [P4], [RP] (OPTIONAL) ===
 - Unlisted Targets default to Priority 2; unlisted OARs/PRVs default to Priority 4.
 - [P1]-[P4] structures must exist in Rx (typos are flagged before export).
-- [RP] = Report Only (no priority; may include structures not listed in Rx).
+- [RP] = Report Only (no priority; accepts any valid structure in active StructureSet, Rx, or [Formula]).
 - Separate items with commas or semicolons. Empty tags may be left blank or deleted.
 
 Recommended Paired Organ Names:
@@ -2040,7 +2707,7 @@ Example:
   [RP] Heart";
         }
 
-        private void ShowExportSummaryDialog(int exportedCount, List<string> savedFiles, List<string> allMessages)
+        private void ShowExportSummaryDialog(int exportedCount, List<string> savedFiles, List<string> allMessages, string rawInputText)
         {
             StringBuilder summary = new StringBuilder();
             if (exportedCount > 0)
@@ -2122,6 +2789,31 @@ Example:
                 Orientation = Orientation.Horizontal,
                 HorizontalAlignment = HorizontalAlignment.Right
             };
+            Button btnCopyInput = null;
+            if (!string.IsNullOrWhiteSpace(rawInputText))
+            {
+                btnCopyInput = new Button
+                {
+                    Content = "Copy Input",
+                    Width = 110,
+                    Height = 30,
+                    Margin = new Thickness(0, 0, 8, 0),
+                    ToolTip = "Copy your submitted [Anatomy], [Formula], and [P1]-[RP] text to the clipboard"
+                };
+                btnCopyInput.Click += (s, e) =>
+                {
+                    try
+                    {
+                        Clipboard.SetText(rawInputText);
+                        btnCopyInput.Content = "Input Copied!";
+                    }
+                    catch
+                    {
+                        // Ignore clipboard lock errors on Citrix/RDS
+                    }
+                };
+                btnPanel.Children.Add(btnCopyInput);
+            }
             Button btnCopy = new Button
             {
                 Content = "Copy Summary",
@@ -2372,14 +3064,14 @@ Example: [P1] Bowel, BowelPRV, Stomach, StomachPRV, Duodenum, DuodenumPRV, Spina
 
         // Full in-memory Dry-Run validation & safe filtering:
         //   - FatalErrors (hard-block): Only [Anatomy] missing / multiple / invalid format.
-        //   - SkippableWarnings (can fix inline OR click 'Skip Invalid & Export'):
-        //       1. [P1]-[P4] items not listed in Rx ([RP] is exempt).
+        //   - SkippableWarnings (can fix inline OR click 'Skip Invalid & Generate'):
+        //       1. [P1]-[P4] items not listed in Rx; [RP] items not found in active StructureSet, Rx, or [Formula].
         //       2. Malformed [Formula] syntax, hyphen spacing, margin precision (integer mm / max 1-dec cm),
-        //          unknown RHS targets (GTV*/PTV*/ITV*/CTV*), unmatched iterative PTV[i] formulas.
+        //          unknown RHS targets/structures, unmatched iterative PTV[i] formulas.
         //       3. Full Dry-Run parse of every surviving formula through FormulaParser,
         //          TryNormalizeIntersectionForEthos, ValidateEthosArithmeticTree, and IsBuiltInEthosDerivedOar
         //          so 100% of formula errors are surfaced before saving XML.
-        //   - FilteredNotes contains ONLY valid priority rules & valid formulas so 'Skip Invalid & Export'
+        //   - FilteredNotes contains ONLY valid priority rules & valid formulas so 'Skip Invalid & Generate'
         //     always produces a 100% Ethos-importable XML without leaking typo structures.
         private DryRunValidationResult RunFullInputDryRun(
             string rawNotesText,
@@ -2425,10 +3117,10 @@ Example: [P1] Bowel, BowelPRV, Stomach, StomachPRV, Duodenum, DuodenumPRV, Spina
                 AnatomicalSite = rawNotes.AnatomicalSite,
                 Laterality = rawNotes.Laterality
             };
-            filtered.ReportOnlyRules.AddRange(rawNotes.ReportOnlyRules);
 
             if (rxCtx == null)
             {
+                filtered.ReportOnlyRules.AddRange(rawNotes.ReportOnlyRules);
                 for (int lv = 1; lv <= 4; lv++)
                     filtered.PriorityRules[lv].AddRange(rawNotes.PriorityRules[lv]);
                 filtered.Formulas.AddRange(rawNotes.Formulas);
@@ -2436,7 +3128,7 @@ Example: [P1] Bowel, BowelPRV, Stomach, StomachPRV, Duodenum, DuodenumPRV, Spina
                 return result;
             }
 
-            // 2. Validate & filter [P1]-[P4] against Rx ([RP] is exempt)
+            // 2. Validate & filter [P1]-[P4] against Rx ([RP] is validated in Step 5 after [Formula] LHS expansion)
             for (int level = 1; level <= 4; level++)
             {
                 foreach (string rawItem in rawNotes.PriorityRules[level])
@@ -2555,6 +3247,7 @@ Example: [P1] Bowel, BowelPRV, Stomach, StomachPRV, Duodenum, DuodenumPRV, Spina
 
             // 4. Validate & Dry-Run [Formula] lines top-to-bottom
             HashSet<string> earlierFormulaLhsExact = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            HashSet<string> earlierFormulaLhsCanonical = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             List<string> knownTargetNames = new List<string>(rxCtx.RxTargetNames);
             List<string> availableIterTargetNames = new List<string>(rxCtx.RxTargetNames);
             foreach (string ssTarget in rxCtx.StructureSetTargetIds)
@@ -2577,6 +3270,46 @@ Example: [P1] Bowel, BowelPRV, Stomach, StomachPRV, Duodenum, DuodenumPRV, Spina
                        earlierFormulaLhsExact.Contains(normalized);
             };
 
+            Func<string, bool> isKnownRhsNonTarget = rawToken =>
+            {
+                if (string.IsNullOrWhiteSpace(rawToken))
+                    return false;
+
+                string trimmed = rawToken.Trim();
+                string normalized = NormalizeStructureName(trimmed);
+                string canonical = CanonicalAliasKey(normalized);
+
+                if (rxCtx.ContainsFormulaSourceStructure(trimmed) ||
+                    earlierFormulaLhsExact.Contains(trimmed) ||
+                    earlierFormulaLhsExact.Contains(normalized) ||
+                    earlierFormulaLhsCanonical.Contains(canonical))
+                {
+                    return true;
+                }
+
+                // Auto-generated derived structures are valid RHS sources when their base organ exists
+                if (IsChbtAliasKey(NormalizeKey(normalized)) &&
+                    (rxCtx.ContainsFormulaSourceStructure("Portal_Vein") || earlierFormulaLhsCanonical.Contains(CanonicalAliasKey("Portal_Vein"))))
+                {
+                    return true;
+                }
+
+                if (canonical.Equals("liver-gtvs", StringComparison.OrdinalIgnoreCase) &&
+                    (rxCtx.ContainsFormulaSourceStructure("Liver") || earlierFormulaLhsCanonical.Contains(CanonicalAliasKey("Liver"))))
+                {
+                    return true;
+                }
+
+                if (canonical.Equals("lungs-gtvs", StringComparison.OrdinalIgnoreCase) &&
+                    (rxCtx.ContainsFormulaSourceStructure("Lung_L") || rxCtx.ContainsFormulaSourceStructure("Lung_R") ||
+                     earlierFormulaLhsCanonical.Contains(CanonicalAliasKey("Lung_L")) || earlierFormulaLhsCanonical.Contains(CanonicalAliasKey("Lung_R"))))
+                {
+                    return true;
+                }
+
+                return false;
+            };
+
             Action<string> registerEarlierLhs = name =>
             {
                 if (string.IsNullOrWhiteSpace(name))
@@ -2586,6 +3319,12 @@ Example: [P1] Bowel, BowelPRV, Stomach, StomachPRV, Duodenum, DuodenumPRV, Spina
                 string normalized = NormalizeStructureName(trimmed);
                 earlierFormulaLhsExact.Add(trimmed);
                 earlierFormulaLhsExact.Add(normalized);
+                earlierFormulaLhsCanonical.Add(CanonicalAliasKey(normalized));
+                if (IsChbtAliasKey(NormalizeKey(normalized)))
+                {
+                    earlierFormulaLhsExact.Add("CHBT");
+                    earlierFormulaLhsCanonical.Add("chbt");
+                }
 
                 if (IsTargetStructureName(normalized))
                 {
@@ -2728,13 +3467,27 @@ Example: [P1] Bowel, BowelPRV, Stomach, StomachPRV, Duodenum, DuodenumPRV, Spina
                     List<string> extraRhsMacros;
                     ExtractFormulaRhsReferences(exprWithoutIter, out extraRhsStructs, out extraRhsMacros);
 
-                    List<string> unknownExtraTargets = extraRhsStructs
-                        .Where(t => IsTargetStructureName(t) && !isKnownRhsTarget(t))
-                        .ToList();
-
-                    if (unknownExtraTargets.Count > 0)
+                    List<string> unknownExtraTargets = new List<string>();
+                    List<string> unknownExtraStructures = new List<string>();
+                    foreach (string t in extraRhsStructs)
                     {
-                        result.SkippableWarnings.Add($"[Formula] '{fd.RawLine}' -> Skipped: unknown target(s) [{string.Join(", ", unknownExtraTargets)}] on RHS (not found in active StructureSet, Rx, or an earlier formula LHS).");
+                        if (IsTargetStructureName(t))
+                        {
+                            if (!isKnownRhsTarget(t))
+                                unknownExtraTargets.Add(t);
+                        }
+                        else if (!isKnownRhsNonTarget(t))
+                        {
+                            unknownExtraStructures.Add(t);
+                        }
+                    }
+
+                    if (unknownExtraTargets.Count > 0 || unknownExtraStructures.Count > 0)
+                    {
+                        List<string> allUnknown = new List<string>(unknownExtraTargets);
+                        allUnknown.AddRange(unknownExtraStructures);
+                        string kindLabel = unknownExtraStructures.Count > 0 ? "structure(s)" : "target(s)";
+                        result.SkippableWarnings.Add($"[Formula] '{fd.RawLine}' -> Skipped: unknown {kindLabel} [{string.Join(", ", allUnknown)}] on RHS (not found in active StructureSet, Rx, or an earlier formula LHS).");
                         continue;
                     }
 
@@ -2769,14 +3522,23 @@ Example: [P1] Bowel, BowelPRV, Stomach, StomachPRV, Duodenum, DuodenumPRV, Spina
                 List<string> rhsMacros;
                 ExtractFormulaRhsReferences(fd.ExpressionText, out rhsStructs, out rhsMacros);
 
-                // Strictly verify EVERY target on RHS (GTV*, PTV*, ITV*, IGTV*, CTV*):
-                // Valid if found in active StructureSet (exact case-insensitive match), Rx, or an earlier formula LHS.
+                // Strictly verify EVERY target and non-target structure on RHS:
+                // - Targets (GTV*, PTV*, ITV*, IGTV*, CTV*): exact match in active StructureSet, Rx, or earlier formula LHS.
+                // - Non-target structures (OARs/ControlRegions): match in active StructureSet (exact or catalog alias), Rx, earlier formula LHS, or BODY.
                 List<string> unknownTargets = new List<string>();
+                List<string> unknownNonTargets = new List<string>();
                 foreach (string rs in rhsStructs)
                 {
-                    if (IsTargetStructureName(rs) && !isKnownRhsTarget(rs))
+                    if (IsTargetStructureName(rs))
                     {
-                        unknownTargets.Add(rs);
+                        if (!isKnownRhsTarget(rs))
+                        {
+                            unknownTargets.Add(rs);
+                        }
+                    }
+                    else if (!isKnownRhsNonTarget(rs))
+                    {
+                        unknownNonTargets.Add(rs);
                     }
                 }
 
@@ -2788,11 +3550,14 @@ Example: [P1] Bowel, BowelPRV, Stomach, StomachPRV, Duodenum, DuodenumPRV, Spina
                     }
                 }
 
-                if (unknownTargets.Count > 0)
+                if (unknownTargets.Count > 0 || unknownNonTargets.Count > 0)
                 {
                     if (!rxCtx.ContainsStructure(fd.TargetName))
                         skippedFormulaDepKeys.Add(lhsKey);
-                    result.SkippableWarnings.Add($"[Formula] '{fd.RawLine}' -> Skipped: unknown target(s) [{string.Join(", ", unknownTargets)}] on RHS (not found in active StructureSet, Rx, or an earlier formula LHS).");
+                    List<string> allUnknown = new List<string>(unknownTargets);
+                    allUnknown.AddRange(unknownNonTargets);
+                    string kindLabel = unknownNonTargets.Count > 0 ? "structure(s)" : "target(s)";
+                    result.SkippableWarnings.Add($"[Formula] '{fd.RawLine}' -> Skipped: unknown {kindLabel} [{string.Join(", ", allUnknown)}] on RHS (not found in active StructureSet, Rx, or an earlier formula LHS).");
                     continue;
                 }
 
@@ -2811,6 +3576,45 @@ Example: [P1] Bowel, BowelPRV, Stomach, StomachPRV, Duodenum, DuodenumPRV, Spina
                                 knownTargetNames.Add(normTarget);
                         }
                     }
+                }
+            }
+
+            // 5. Validate & filter [RP] against valid structures (active StructureSet, Rx, or surviving [Formula] LHS)
+            foreach (string rawItem in rawNotes.ReportOnlyRules)
+            {
+                string item = (rawItem ?? string.Empty).Trim();
+                if (string.IsNullOrWhiteSpace(item))
+                    continue;
+
+                if (IsPriorityGroupKeyword(item))
+                {
+                    PairedOrganSpec eachSpec = MatchPairedEachKeyword(item);
+                    bool groupExists = eachSpec != null
+                        ? (isKnownRhsNonTarget(eachSpec.LeftName) || isKnownRhsNonTarget(eachSpec.RightName))
+                        : DoesTargetMacroMatchAny(item, availableIterTargetNames);
+
+                    if (!groupExists)
+                    {
+                        result.SkippableWarnings.Add($"[RP] '{item}' -> Skipped (no matching structure exists in active StructureSet, Rx, or [Formula]).");
+                    }
+                    else
+                    {
+                        filtered.ReportOnlyRules.Add(item);
+                    }
+                    continue;
+                }
+
+                bool isValidRpStructure =
+                    NormalizeKey(item).Equals("contourring", StringComparison.OrdinalIgnoreCase) ||
+                    (IsTargetStructureName(item) ? isKnownRhsTarget(item) : isKnownRhsNonTarget(item));
+
+                if (!isValidRpStructure)
+                {
+                    result.SkippableWarnings.Add($"[RP] '{item}' -> Skipped (not found in active StructureSet, Rx, or [Formula]).");
+                }
+                else
+                {
+                    filtered.ReportOnlyRules.Add(item);
                 }
             }
 
@@ -3337,6 +4141,9 @@ Example: [P1] Bowel, BowelPRV, Stomach, StomachPRV, Duodenum, DuodenumPRV, Spina
                 }
             }
 
+            // Default Report-Value-Only MaximumDose objective for any [RP] OAR/ControlRegion that has no constraints yet
+            AddDefaultReportOnlyMaxDoseObjectives(notes, registry, phaseOarObjectivesEl);
+
             // ---------------------------------------------------------------------
             // Step G: Assemble Final <TreatmentInstruction> Document (NO <Notes> tag)
             // ---------------------------------------------------------------------
@@ -3546,6 +4353,45 @@ Example: [P1] Bowel, BowelPRV, Stomach, StomachPRV, Duodenum, DuodenumPRV, Spina
 
                     EthosCategory cat = InferCategoryForName(cleanName, isFromOarList: true);
                     registry.GetOrRegister(cleanName, cat, isFormulaDerived: false, messages: messages);
+                }
+            }
+        }
+
+        // Adds a default Report-Value-Only MaximumDose objective (no Qualifier/Dose/Priority) for any
+        // non-target [RP] structure (OAR or ControlRegion) that has no objectives yet in <PhaseOARObjectives>.
+        private void AddDefaultReportOnlyMaxDoseObjectives(
+            ParsedUserNotes notes,
+            StructureRegistry registry,
+            XElement phaseOarObjectivesEl)
+        {
+            if (notes == null || notes.ReportOnlyRules == null || notes.ReportOnlyRules.Count == 0 ||
+                registry == null || phaseOarObjectivesEl == null)
+            {
+                return;
+            }
+
+            List<EthosStructureEntry> candidates = new List<EthosStructureEntry>();
+            candidates.AddRange(registry.GetByCategory(EthosCategory.OAR));
+            candidates.AddRange(registry.GetByCategory(EthosCategory.ControlRegion));
+
+            foreach (EthosStructureEntry entry in candidates)
+            {
+                if (!MatchesAnyRule(entry, notes.ReportOnlyRules, registry, null))
+                    continue;
+
+                bool alreadyHasObjective = phaseOarObjectivesEl.Elements("Objective").Any(o =>
+                    string.Equals((string)o.Element("StructureId"), entry.XmlId, StringComparison.OrdinalIgnoreCase));
+
+                if (!alreadyHasObjective)
+                {
+                    phaseOarObjectivesEl.Add(
+                        new XElement("Objective",
+                            new XElement("StructureId", entry.XmlId),
+                            new XElement("ClinicalGoal",
+                                new XElement("Type", "MaximumDose"),
+                                new XElement("Volume",
+                                    new XElement("Value", "0"),
+                                    new XElement("Unit", "Absolute")))));
                 }
             }
         }

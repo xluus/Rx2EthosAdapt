@@ -1,4 +1,4 @@
-# Rx2EthosAdaptive — Dosimetrist User Guide (v1.0.0.1)
+# Rx2EthosAdaptive — Dosimetrist User Guide (v1.0.0.2)
 
 **Rx2EthosAdaptive** is a read-only Eclipse script that converts an ARIA **Draft** prescription into an **Ethos Adaptive Template XML** file ready for direct import into Ethos. It automatically translates doses, OAR codes, target coverage goals, MVS constraints, colors, and structure formulas—while never modifying anything in Eclipse or ARIA.
 
@@ -24,11 +24,11 @@ Everything happens in **one unified window**:
 
 1. **Top Pre-Check Banner *(shown only if Rx issues are detected)*:** A yellow collapsible banner highlights any issues in the Draft Rx or Eclipse StructureSet (missing target doses, duplicate OARs, unreadable constraints, or missing contours). You can click **Cancel** to fix the Rx first, or continue—invalid/duplicate Rx items will be safely skipped so the XML remains importable.
 2. **Draft Prescription Reference (Read-Only):** Shows Targets, OARs, Fractions, and Notes. Drag the horizontal bar below it to resize.
-3. **Configuration Editor:** Fill out `[Anatomy]`, `[P1]`–`[RP]`, and `[Formula]`. Click **`Help / Examples`** in the bottom-left corner at any time to open a side-by-side reference sheet.
+3. **Configuration Editor:** Fill out `[Anatomy]`, `[P1]`–`[RP]`, and `[Formula]`. Click **`Help / Examples`** in the bottom-left corner at any time to open a side-by-side reference sheet. If you previously generated an XML for the **same patient and prescription**, a **`Load Last Input`** button also appears next to `Help / Examples` so you can restore your previous text in one click.
 4. **Inline Validation Panel *(bottom, expands only when needed)*:**
-   - Click **`Check Input`** to test your priorities and formulas before exporting, or click **`Generate Ethos XML`** directly.
-   - If **`[Anatomy]`** is missing or invalid, a red banner explains how to fix it (required for Ethos).
-   - If any **`[P1]`–`[P4]`** or **`[Formula]`** line has an issue (typo, invalid margin decimal, unsupported Ethos formula), a yellow banner lists every issue while keeping your text intact. You can either **fix it above** and click **`Generate Ethos XML`** again, or click **`Skip Invalid & Export`** to skip only the flagged lines and export the rest as a valid Ethos XML.
+   - Click **`Generate Ethos XML`** when ready — the script automatically validates all priorities and formulas before opening the Save dialog.
+   - If **`[Anatomy]`** is missing or invalid, a red banner explains how to fix it (required for Ethos) and **`Generate Ethos XML`** is disabled until fixed.
+   - If any **`[P1]`–`[P4]`**, **`[RP]`**, or **`[Formula]`** line has an issue (typo, invalid margin decimal, unknown structure, unsupported Ethos formula), a yellow banner lists every issue while keeping your text intact, and **`Skip Invalid & Generate`** replaces **`Generate Ethos XML`**. You can either **fix it above** (which automatically restores **`Generate Ethos XML`**), or click **`Skip Invalid & Generate`** to skip only the flagged lines and export the rest as a valid Ethos XML.
 
 > **Good to know:**
 > - **Only `[Anatomy]` is required.** You may leave `[P1]`, `[P2]`, `[P3]`, `[RP]`, and `[Formula]` blank—or even delete unused tags and `<!-- ... -->` comments.
@@ -54,7 +54,11 @@ Common examples *(type after `[Anatomy]` for live alphabetical autocomplete; ful
 ---
 
 ### 2. `[Formula]` *(Optional)*
-Write one formula per line using `NewName = Expression`. Start typing any structure name for live autocomplete from Rx (catalog XML names), active StructureSet, prior formula LHS, and built-in macros (`Tab`/`Enter` to accept, `Esc` to close, `Ctrl+Space` to show all). Distances must be **whole numbers (integers) in `mm`** (e.g., `3 mm`), or **up to 1 decimal place in `cm`** (e.g., `0.3 cm` → `3 mm`).
+Write one formula per line using `NewName = Expression`. Start typing for live autocomplete from Rx (transferred Ethos XML names), active StructureSet, prior formula LHS, built-in macros, and **interactive function/iterative snippets** (`Tab`/`Enter` to accept, `Tab`/`Shift+Tab` to jump between placeholders, `Esc` to close, `Ctrl+Space` to show all):
+- Typing `Ri`, `Ax`, or `As` inserts `Ring(Structure, inner_mm, outer_mm)`, `AxisSymMargin(Structure, Lat=0mm, AP=0mm, SI=0mm)`, or `AsymMargin(Structure, L=0mm, R=0mm, A=0mm, P=0mm, S=0mm, I=0mm)` and highlights each placeholder in order.
+- Typing `PTV[i]` at the start of a line offers `PTV[i] = GTV[i] + 0 mm`, `PTV[i] = CTV[i] + 0 mm`, and `PTV[i] = ITV[i] + 0 mm`, automatically selecting `0` so you can type the margin immediately.
+
+Distances must be **whole numbers (integers) in `mm`** (e.g., `3 mm`), or **up to 1 decimal place in `cm`** (e.g., `0.3 cm` → `3 mm`).
 
 | Operation | Example | Notes |
 |---|---|---|
@@ -69,14 +73,14 @@ Write one formula per line using `NewName = Expression`. Start typing any struct
 | **Group Macros** | `GTVs`, `PTVs`, `CTVs`, `Targets`, `BODY` | `GTVs` includes all GTVs & ITVs (falls back to CTVs if none exist) |
 
 **Formula Rules to Remember:**
-- **Targets on the right side are checked:** Any `GTV*`, `PTV*`, `ITV*`, or `CTV*` on the right side of `=` must match an existing structure in Eclipse (exact name, case-insensitive), exist in the Rx, or be created by an earlier formula line. Misspelled targets are flagged right away.
-- **OARs on the right side are created automatically:** If the Rx has `BowelPRV` but not `Bowel`, writing `BowelPRV = Bowel + 3 mm` automatically adds `Bowel` to the template. Unrecognized OAR names (not in the Ethos OAR catalog) are created as `Generic healthy tissue` with a notice in the final summary.
+- **All structures on the right side are checked:** Every target (`GTV*`, `PTV*`, `ITV*`, `CTV*`) and non-target structure (OAR / ControlRegion) on the right side of `=` must exist in the active Eclipse StructureSet, Draft Rx, an earlier formula LHS, or `BODY`. Typos and unedited placeholders (like `Structure` in `Ring(Structure, ...)`) are flagged right away.
+- **StructureSet OARs on the right side are added automatically:** If the Rx has `BowelPRV` but not `Bowel` (and `Bowel` exists in your active StructureSet), writing `BowelPRV = Bowel + 3 mm` automatically adds `Bowel` to the template. Unrecognized OAR names (not in the Ethos OAR catalog) are created as `Generic healthy tissue` with a notice in the final summary.
 - **Cropping to `BODY`:** Regular formulas are **not** automatically cropped to `BODY` (add `& BODY` explicitly if needed). Only `ContourRing` automatically crops to `BODY`.
 
 ---
 
 ### 3. Priorities: `[P1]`, `[P2]`, `[P3]`, `[P4]`, `[RP]` *(Optional)*
-List structures separated by commas under `[P1]`, `[P2]`, `[P3]`, `[P4]`, or `[RP]` (Report Only). Live autocomplete suggests structures from Rx, active StructureSet, `[Formula]` LHS, and priority group shortcuts:
+List structures separated by commas under `[P1]`, `[P2]`, `[P3]`, `[P4]`, or `[RP]` (Report Only). Live autocomplete shares the same Rx + active StructureSet base structures as `[Formula]`, plus `[Formula]` LHS names and applicable patient group shortcuts:
 
 ```text
 [P1] Bowel, BowelPRV, Stomach, StomachPRV, Duodenum, DuodenumPRV, Spinal Canal
@@ -90,7 +94,7 @@ List structures separated by commas under `[P1]`, `[P2]`, `[P3]`, `[P4]`, or `[R
   - Unlisted **Targets** → **Priority 2**
   - Unlisted **OARs / PRVs** → **Priority 4**
 - **Rx check for `[P1]`–`[P4]`:** Every structure typed under `[P1]`–`[P4]` is checked against the Rx (catching typos immediately).
-- **`[RP]` (Report Only):** Exports with no optimization priority. You can also list structures here that are *not* in the Rx—they will be added to the template without constraints.
+- **`[RP]` (Report Only):** Exports with no optimization priority. Accepts any valid structure found in the **active StructureSet**, **Rx**, or **`[Formula]`** (any `[RP]` OAR/ControlRegion with no Rx constraints automatically receives a default Report-Only **`Dmax`** objective; unrecognized typos are flagged before export).
 - **Recommended Paired Organ Names:**
   - Kidney: `Kidney_L`, `Kidney_R`, `Kidney_each`, `Both Kidneys`
   - Lung: `Lung_L`, `Lung_R`, `Lung_each`, `Both Lungs`
@@ -107,7 +111,7 @@ List structures separated by commas under `[P1]`, `[P2]`, `[P3]`, `[P4]`, or `[R
 - Choose where to save the file. The default filename follows clinic convention:
   `z_{MRN}_{First3OfLastName}_{Site}{L/R/B}_{HighestPTVGy}Gy.xml`
   *(Example: `z_12346576_XUL_Liver_50Gy.xml`)*
-- After saving, the **Export Summary** window lists the saved file path and any warnings or skipped items. Click **`Copy Summary`** if you want to paste the checklist into a note while finishing setup in Ethos.
+- After saving, the **Export Summary** window lists the saved file path and any warnings or skipped items. Click **`Copy Summary`** to copy the checklist, or **`Copy Input`** to copy your submitted `[Anatomy]`/`[Formula]`/`[P1]`–`[RP]` text to the clipboard.
 
 ---
 
@@ -143,8 +147,9 @@ The script uses standard SBRT Adaptive defaults that you can adjust inside Ethos
 
 | Message | What It Means & What to Do |
 |---|---|
-| `Unknown target(s) [...] on RHS` | A `GTV`/`PTV`/`CTV`/`ITV` in your formula does not match Eclipse or the Rx. Check spelling, or click **Skip Invalid & Export** to add it later in Ethos. |
-| `[P1] '...' -> Skipped (not listed in Rx)` | A structure in `[P1]`–`[P4]` is not in the Draft Rx. Check spelling against the top reference panel, move it to `[RP]`, or click **Skip Invalid & Export**. |
+| `Unknown target(s)/structure(s) [...] on RHS` | A target or OAR/structure in your formula does not match Eclipse, the Rx, or an earlier formula LHS. Check spelling, or click **Skip Invalid & Generate** to add it later in Ethos. |
+| `[P1] '...' -> Skipped (not listed in Rx)` | A structure in `[P1]`–`[P4]` is not in the Draft Rx. Check spelling against the top reference panel, move it to `[RP]`, or click **Skip Invalid & Generate**. |
+| `[RP] '...' -> Skipped (not found in active StructureSet, Rx, or [Formula])` | A structure in `[RP]` does not exist in the active Eclipse StructureSet, Draft Rx, or a valid `[Formula]` LHS. Check spelling or click **Skip Invalid & Generate**. |
 | `Malformed '-' spacing` | Subtraction had a space on only one side of `-` (e.g., `Liver -GTVs`). Put spaces on **both** sides: `Liver - GTVs`. |
 | `... must be an integer in mm` / `exceeds maximum 1 decimal place for cm` | Ethos only supports whole-millimeter margins. Use an integer for `mm` (e.g., `3 mm`) or at most 1 decimal place for `cm` (e.g., `0.3 cm`). |
 | `Duplicate OAR in Rx` | Two Rx rows map to the same Ethos OAR (e.g., `Bowel` listed twice). Fix in ARIA Rx, or continue (the duplicate row is skipped safely). |

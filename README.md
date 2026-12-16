@@ -1,5 +1,9 @@
 # Rx2EthosAdapt
-Read-only ESAPI plug-in for Varian Eclipse/ARIA (v18.0/18.1) that exports Draft prescriptions into import-ready Ethos Adaptive Template XML files (&lt;TreatmentInstruction> v2.0), with inline Dry-Run validation, MVS conversion, paired-organ handling, and Ethos 4-Case structure arithmetic.
+Read-only ESAPI plug-in for Varian Eclipse/ARIA (v18.0/18.1) that exports Draft prescriptions into import-ready Ethos Adaptive Template XML files (&lt;TreatmentInstruction> v2.0), with live snippet autocomplete, inline Dry-Run validation, MVS conversion, paired-organ handling, and Ethos 4-Case structure arithmetic.
+
+## Documentation
+- **Clinical Users:** [Dosimetrist User Guide](dosimetrist_user_guide.md)
+- **Developers & Build/Tests:** [Developer README](rx2ethosadaptive_developer_readme.md)
 
 ## Disclaimer
 **This Eclipse Scripting API (ESAPI) script is NOT a medical device and is NOT cleared or approved by the FDA or any other regulatory authority for clinical use.** It is provided **"AS IS"**, without warranty of any kind, express or implied, and is not affiliated with or endorsed by Varian Medical Systems.

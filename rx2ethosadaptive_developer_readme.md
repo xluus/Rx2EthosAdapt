@@ -1,6 +1,6 @@
-# Rx2EthosAdaptive (v1.0.0.1)
+# Rx2EthosAdaptive (v1.0.0.2)
 
-> **Looking for the clinical instructions?** See the **[Dosimetrist User Guide (`docs/USER_GUIDE.md`)](docs/USER_GUIDE.md)** for a plain-English, step-by-step walkthrough with zero coding jargon.
+> **Looking for the clinical instructions?** See the **[Dosimetrist User Guide (`dosimetrist_user_guide.md`)](dosimetrist_user_guide.md)** for a plain-English, step-by-step walkthrough with zero coding jargon.
 
 **Rx2EthosAdaptive** is a read-only Eclipse Scripting API (ESAPI) binary plug-in that exports ARIA **Draft** prescriptions into **Ethos Adaptive Template XML** files (`<TreatmentInstruction>`, SchemaVersion `2.0`). It is designed with an **import-safe-first** architecture—validating OAR uniqueness, goal bounds, Ethos 4-case structure arithmetic, and target references before generating XML.
 
@@ -12,11 +12,12 @@
 - **Draft Rx Discovery & Single-Rx Picker:** Scans all courses/phases for `Draft` prescriptions (any technique). Proceeds automatically if 1 Draft Rx exists, or opens a single-selection WPF picker if multiple exist (1 XML per Rx).
 - **Unified Single-Window WPF Workflow:**
   - **Top Collapsible Rx Pre-Check Banner:** Automatically surfaces missing target doses/fractions, duplicate single-instance OARs, unparseable/out-of-bounds goals, and missing contours inside an expandable banner (hidden when clean; missing Rx Fractions hard-blocks upfront).
-  - **Resizable Layout & Side-by-Side Help:** Includes a draggable horizontal `GridSplitter` between the read-only Rx reference panel and the editor, plus a non-modal **`Help / Examples`** reference window.
-  - **Full Formula Dry-Run & Escape Hatch:** **`Check Input`** and **`Generate Ethos XML`** run a full in-memory dry-run of `[Anatomy]`, `[P1]`–`[P4]` Rx existence, RHS targets (`GTV*`/`PTV*`/`ITV*`/`CTV*`), subtraction hyphen spacing, margin precision (`mm` integers only; `cm` max 1 decimal place), and Ethos 4-case arithmetic. Only `[Anatomy]` hard-blocks; all other flagged issues can be fixed inline or bypassed via **`Skip Invalid & Export`** without corrupting the XML.
-  - **Copyable Export Summary:** Displays the saved file path and all warnings/skipped items in a scrollable window with a **`Copy Summary`** button.
-- **Verified Ethos Catalog (89 OARs + 5 ControlRegions):** Enforces single-instance OAR uniqueness and protects all 7 Ethos built-in composite OARs (`Both_kidneys`, `Both_lungs`, `Both_parotids`, `Both_breasts`, `Both_femurs`, `Hippocampi`, `Cochleas`) from invalid `<ContouringProtocol>` overrides.
-- **Ethos 4-Case Formula Engine:** Supports symmetric/anisotropic/axis-symmetric margins, rings/walls, unions/subtractions, iterative target macros (`PTV[i] = GTV[i] + 3mm`), auto-formulas (`Liver-GTVs`, `Lungs-GTVs`, `ContourRing`), and automatic decomposition of compound intersections into `tmp`/`tmp1` helper regions.
+  - **Resizable Layout, Side-by-Side Help & Patient-Safe Last Input:** Includes a draggable horizontal `GridSplitter` between the read-only Rx reference panel and the editor, a non-modal **`Help / Examples`** reference window, and a **`Load Last Input`** button that appears only when a locally saved draft (`%LocalAppData%\Rx2EthosAdaptive\last_input.txt`) matches the SHA-256 hash of `Patient.Id|Rx.Id` (no PHI stored on disk).
+  - **Live Cursor-Aware Autocomplete & Snippet Tab-Stops:** Context-sensitive WPF `Popup`/`ListBox` autocomplete for `[Anatomy]` presets, `[Formula]` structures + interactive snippets (`Ring`, `AxisSymMargin`, `AsymMargin`, bare-LHS `PTV[i] = GTV[i]/CTV[i]/ITV[i] + 0 mm`) with `Tab`/`Shift+Tab` placeholder navigation, and `[P1]`–`[P4]`/`[RP]` shared Rx+StructureSet pools with patient-filtered paired-organ and target group shortcuts.
+  - **Full Formula & Priority Dry-Run:** Clicking **`Generate Ethos XML`** runs a full in-memory dry-run of `[Anatomy]`, `[P1]`–`[P4]` Rx existence, `[RP]` valid structure existence (active StructureSet, Rx, or surviving `[Formula]` LHS; any constraint-less `[RP]` OAR/ControlRegion automatically gets a default Report-Only `MaximumDose` objective), all RHS target and non-target structure references, subtraction hyphen spacing, margin precision (`mm` integers only; `cm` max 1 decimal place), and Ethos 4-case arithmetic. Only `[Anatomy]` hard-blocks (disabling **`Generate Ethos XML`**); skippable warnings swap **`Generate Ethos XML`** in-place with **`Skip Invalid & Generate`** until edited.
+  - **Copyable Export Summary:** Displays the saved file path and all warnings/skipped items in a scrollable window with **`Copy Input`** and **`Copy Summary`** buttons.
+- **Verified Ethos Catalog (93 OARs + 5 ControlRegions):** Enforces single-instance OAR uniqueness and protects all 7 Ethos built-in composite OARs (`Both_kidneys`, `Both_lungs`, `Both_parotids`, `Both_breasts`, `Both_femurs`, `Hippocampi`, `Cochleas`) from invalid `<ContouringProtocol>` overrides.
+- **Ethos 4-Case Formula Engine:** Supports symmetric/anisotropic/axis-symmetric margins, rings/walls, unions/subtractions, iterative target macros (`PTV[i] = GTV[i] + 3mm`), auto-formulas (`Liver-GTVs`, `Lungs-GTVs`, `CHBT = Portal_Vein + 1.5 cm`, `ContourRing`), and automatic decomposition of compound intersections into `tmp`/`tmp1` helper regions.
 - **Read-Only MVS Volume Conversion:** Converts MVS constraints to Ethos `DoseVolume` goals using `Structure.Volume`, including 3D voxel-overlap volume calculation for `Liver-GTVs` and `Lungs-GTVs`.
 
 ---
@@ -35,15 +36,30 @@
 All four `.cs` files share `public partial class Script` under `namespace VMS.TPS` and compile into **one single `.esapi.dll`**:
 
 ```text
-Rx2EthosAdaptive/
-├── README.md                          # Developer & deployment documentation (this file)
-├── Rx2EthosAdaptive.cs                # Entry point, Rx picker, unified WPF UI, Dry-Run, XML builder, Priorities
-├── Rx2EthosAdaptive.Catalog.cs        # 89 OARs + 5 ControlRegions catalog, 7 paired organs, colors, helpers
-├── Rx2EthosAdaptive.Constraints.cs    # Target/OAR/FreeText/MVS parsers & read-only overlap volume math
-├── Rx2EthosAdaptive.Formula.cs        # Formula parser, margin precision & Ethos 4-case validator
-└── docs/
-    ├── USER_GUIDE.md                  # Dosimetrist clinical user guide
-    └── CODING_PROMPT.md               # Master specification / prompt for future maintenance
+Rx2EthosAdapt/
+├── README.md                              # Project overview & ESAPI clinical disclaimer
+├── rx2ethosadaptive_developer_readme.md   # Developer, build, test & deployment guide (this file)
+├── dosimetrist_user_guide.md              # Dosimetrist clinical user guide
+├── Rx2EthosAdapt.csproj                   # Single-DLL ESAPI plugin project (.NET 4.8 x64)
+├── Rx2EthosAdaptive.cs                    # Entry point, Rx picker, unified WPF UI, autocomplete/snippets, Dry-Run, XML builder, Priorities
+├── Rx2EthosAdaptive.Catalog.cs            # 93 OARs + 5 ControlRegions catalog, 7 paired organs, colors, helpers
+├── Rx2EthosAdaptive.Constraints.cs        # Target/OAR/FreeText/MVS parsers & read-only overlap volume math
+├── Rx2EthosAdaptive.Formula.cs            # Formula parser, margin precision & Ethos 4-case validator
+└── tests/
+    └── Rx2EthosAdapt.Tests/               # Zero-NuGet offline unit test runner (.NET 4.8 x64)
+        ├── Rx2EthosAdapt.Tests.csproj
+        └── Program.cs
+```
+
+---
+
+## Unit Tests
+
+Run the offline unit test suite (covers catalog normalization, notes parsing, formula/margin rules, dry-run validation of `[Formula]`/`[P1]`–`[P4]`/`[RP]`, autocomplete & snippet tab-stops, and constraint parsing):
+
+```powershell
+& "C:\Program Files\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\MSBuild.exe" "tests\Rx2EthosAdapt.Tests\Rx2EthosAdapt.Tests.csproj" /p:Configuration=Release /p:Platform=x64 /nr:false /p:UseSharedCompilation=false /nologo /v:minimal
+& "tests\Rx2EthosAdapt.Tests\bin\x64\Release\Rx2EthosAdapt.Tests.exe"
 ```
 
 ---
@@ -68,7 +84,7 @@ Rx2EthosAdaptive/
 
 ## Clinical Disclaimer & Author
 
-- **Version:** `v1.0.0.1` (Initial Release)
+- **Version:** `v1.0.0.2`
 - **Author:** Xueyan Lu — University of Miami / Sylvester Comprehensive Cancer Center (SCCC)
 - **Copyright:** © 2026 UM SCCC. All rights reserved.
 - **Disclaimer:** This script is intended to assist clinical workflow by generating draft Ethos template XML files. All imported structures, derivations, priorities, and clinical goals **must** be independently reviewed and verified in Ethos by a qualified medical physicist / dosimetrist / physician prior to clinical use.
