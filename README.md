@@ -3,6 +3,7 @@ Read-only ESAPI plug-in for Varian Eclipse/ARIA (v18.0/18.1) that exports Draft 
 
 ## Documentation
 - **Clinical Users:** [Dosimetrist User Guide](dosimetrist_user_guide.md)
+- **Structure Codes Reference:** [Verified Ethos Structure Catalog](ethos_structure_catalog.md)
 - **Developers & Build/Tests:** [Developer README](rx2ethosadaptive_developer_readme.md)
 
 ## Disclaimer

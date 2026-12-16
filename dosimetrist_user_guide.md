@@ -153,7 +153,7 @@ The script uses standard SBRT Adaptive defaults that you can adjust inside Ethos
 | `Malformed '-' spacing` | Subtraction had a space on only one side of `-` (e.g., `Liver -GTVs`). Put spaces on **both** sides: `Liver - GTVs`. |
 | `... must be an integer in mm` / `exceeds maximum 1 decimal place for cm` | Ethos only supports whole-millimeter margins. Use an integer for `mm` (e.g., `3 mm`) or at most 1 decimal place for `cm` (e.g., `0.3 cm`). |
 | `Duplicate OAR in Rx` | Two Rx rows map to the same Ethos OAR (e.g., `Bowel` listed twice). Fix in ARIA Rx, or continue (the duplicate row is skipped safely). |
-| `Not in verified Ethos OAR catalog; use Generic healthy tissue instead` | Informational warning—the structure has no built-in Ethos OAR code, so it was safely exported as `Generic healthy tissue` under Control Regions. |
+| `Not in verified Ethos OAR catalog; use Generic healthy tissue instead` | Informational warning—the structure has no built-in Ethos OAR code (see [Verified Ethos Structure Catalog](ethos_structure_catalog.md)), so it was safely exported as `Generic healthy tissue` under Control Regions. |
 | `Cannot convert MVS ...` | The OAR is missing/empty in Eclipse or its volume is smaller than the spared volume in the Rx. Add the goal manually in Ethos. |
 | `Relative '%' OAR dose is not supported when Rx has multiple dose levels` | Percentage OAR doses (e.g., `D0.5cc < 105%`) can only be converted automatically for single-dose-level prescriptions. Convert to Gy in Rx or add manually in Ethos. |
 

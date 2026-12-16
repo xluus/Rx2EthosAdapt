@@ -16,7 +16,7 @@
   - **Live Cursor-Aware Autocomplete & Snippet Tab-Stops:** Context-sensitive WPF `Popup`/`ListBox` autocomplete for `[Anatomy]` presets, `[Formula]` structures + interactive snippets (`Ring`, `AxisSymMargin`, `AsymMargin`, bare-LHS `PTV[i] = GTV[i]/CTV[i]/ITV[i] + 0 mm`) with `Tab`/`Shift+Tab` placeholder navigation, and `[P1]`–`[P4]`/`[RP]` shared Rx+StructureSet pools with patient-filtered paired-organ and target group shortcuts.
   - **Full Formula & Priority Dry-Run:** Clicking **`Generate Ethos XML`** runs a full in-memory dry-run of `[Anatomy]`, `[P1]`–`[P4]` Rx existence, `[RP]` valid structure existence (active StructureSet, Rx, or surviving `[Formula]` LHS; any constraint-less `[RP]` OAR/ControlRegion automatically gets a default Report-Only `MaximumDose` objective), all RHS target and non-target structure references, subtraction hyphen spacing, margin precision (`mm` integers only; `cm` max 1 decimal place), and Ethos 4-case arithmetic. Only `[Anatomy]` hard-blocks (disabling **`Generate Ethos XML`**); skippable warnings swap **`Generate Ethos XML`** in-place with **`Skip Invalid & Generate`** until edited.
   - **Copyable Export Summary:** Displays the saved file path and all warnings/skipped items in a scrollable window with **`Copy Input`** and **`Copy Summary`** buttons.
-- **Verified Ethos Catalog (93 OARs + 5 ControlRegions):** Enforces single-instance OAR uniqueness and protects all 7 Ethos built-in composite OARs (`Both_kidneys`, `Both_lungs`, `Both_parotids`, `Both_breasts`, `Both_femurs`, `Hippocampi`, `Cochleas`) from invalid `<ContouringProtocol>` overrides.
+- **Verified Ethos Catalog ([93 OARs + 5 ControlRegions](ethos_structure_catalog.md)):** Enforces single-instance OAR uniqueness and protects all 7 Ethos built-in composite OARs (`Both_kidneys`, `Both_lungs`, `Both_parotids`, `Both_breasts`, `Both_femurs`, `Hippocampi`, `Cochleas`) from invalid `<ContouringProtocol>` overrides.
 - **Ethos 4-Case Formula Engine:** Supports symmetric/anisotropic/axis-symmetric margins, rings/walls, unions/subtractions, iterative target macros (`PTV[i] = GTV[i] + 3mm`), auto-formulas (`Liver-GTVs`, `Lungs-GTVs`, `CHBT = Portal_Vein + 1.5 cm`, `ContourRing`), and automatic decomposition of compound intersections into `tmp`/`tmp1` helper regions.
 - **Read-Only MVS Volume Conversion:** Converts MVS constraints to Ethos `DoseVolume` goals using `Structure.Volume`, including 3D voxel-overlap volume calculation for `Liver-GTVs` and `Lungs-GTVs`.
 
@@ -40,6 +40,7 @@ Rx2EthosAdapt/
 ├── README.md                              # Project overview & ESAPI clinical disclaimer
 ├── rx2ethosadaptive_developer_readme.md   # Developer, build, test & deployment guide (this file)
 ├── dosimetrist_user_guide.md              # Dosimetrist clinical user guide
+├── ethos_structure_catalog.md             # Full Meaning / Code / Schema / SchemaVersion reference table
 ├── Rx2EthosAdapt.csproj                   # Single-DLL ESAPI plugin project (.NET 4.8 x64)
 ├── Rx2EthosAdaptive.cs                    # Entry point, Rx picker, unified WPF UI, autocomplete/snippets, Dry-Run, XML builder, Priorities
 ├── Rx2EthosAdaptive.Catalog.cs            # 93 OARs + 5 ControlRegions catalog, 7 paired organs, colors, helpers
