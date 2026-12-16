@@ -177,10 +177,12 @@ Write an ESAPI binary plug-in script (`Rx2EthosAdaptive`, v1.0.0.1) for Eclipse/
 - Suppress ALL `[Info]` messages (including MVS conversion logs, auto-formula notices, and Priority-only notices).
 - At the end, show ONE scrollable WPF **Export Summary** window (`ShowExportSummaryDialog`) with a **`Copy Summary`** button listing the exported file path and ONLY genuine numbered warnings/errors/skipped items (`1.`, `2.`, `3.`, ...).
 - Header & assembly metadata (placed in `Rx2EthosAdaptive.cs`):
-  - Copyright: `Copyright (c) 2026 UM SCCC. All rights reserved.` | Company: `University of Miami / SCCC` | Author: `Xueyan Lu`
+  - Copyright: `Copyright (c) 2026 Xueyan Lu. All rights reserved.` | Company: `""` (empty) | Author: `Xueyan Lu`
+  - Include a clear `DISCLAIMER` stating the script is provided "AS IS" without warranty, is not a medical device, and whoever uses it assumes sole and full responsibility for verifying outputs and for all clinical results.
   - History: `v1.0.0.1 - 2026-11-20 - Initial Release.`
   - `[assembly: AssemblyTitle("Rx2EthosAdaptive")]`
   - `[assembly: AssemblyDescription("Exports Aria Draft Prescriptions to Ethos Adaptive Template xml files")]`
+  - `[assembly: AssemblyCompany("")]`
   - `[assembly: AssemblyProduct("Ethos Adaptive Template xml files")]`
   - `[assembly: AssemblyCopyright("Copyright © 2026 Xueyan Lu")]`
   - `[assembly: AssemblyVersion("1.0.0.1")]` / `AssemblyFileVersion("1.0.0.1")` / `AssemblyInformationalVersion("1.0.0.1")`

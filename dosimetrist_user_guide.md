@@ -31,7 +31,7 @@ Everything happens in **one unified window**:
    - If any **`[P1]`–`[P4]`**, **`[RP]`**, or **`[Formula]`** line has an issue (typo, invalid margin decimal, unknown structure, unsupported Ethos formula), a yellow banner lists every issue while keeping your text intact, and **`Skip Invalid & Generate`** replaces **`Generate Ethos XML`**. You can either **fix it above** (which automatically restores **`Generate Ethos XML`**), or click **`Skip Invalid & Generate`** to skip only the flagged lines and export the rest as a valid Ethos XML.
 
 > **Good to know:**
-> - **Only `[Anatomy]` is required.** You may leave `[P1]`, `[P2]`, `[P3]`, `[RP]`, and `[Formula]` blank—or even delete unused tags and `<!-- ... -->` comments.
+> - **Only `[Anatomy]` is required.** You may leave `[P1]`–`[P4]`, `[RP]`, and `[Formula]` blank—or even delete unused tags and `<!-- ... -->` comments.
 > - **Your text is never lost on an error.**
 
 ---
@@ -70,7 +70,7 @@ Distances must be **whole numbers (integers) in `mm`** (e.g., `3 mm`), or **up t
 | **Subtraction (` - `)** | `Liver-GTVs = Liver - GTVs`<br>`PTV5000_Pancrs = (GTV5000_Pancrs + 0.4 cm) - (BowelPRV + StomachPRV)` | **Important:** Always put spaces on **both sides** of `-` for subtraction! |
 | **Intersection (`&&`)** | `PTV3000_Pancrs = (GTV5000_Pancrs + 0.3 cm) && (BowelPRV + StomachPRV)` | Complex intersections auto-create helper structures (`tmp`, `tmp1`, ...) so Ethos opens safely |
 | **All PTV/GTV Pairs** | `PTV[i] = GTV[i] + 3mm` | Automatically expands to every matching pair (e.g., `PTV5000_Liv = GTV5000_Liv + 3mm`) |
-| **Group Macros** | `GTVs`, `PTVs`, `CTVs`, `Targets`, `BODY` | `GTVs` includes all GTVs & ITVs (falls back to CTVs if none exist) |
+| **Group Macros** | `GTVs`, `PTVs`, `CTVs`, `ITVs`, `Targets`, `BODY` | `GTVs` includes all GTVs & ITVs (falls back to CTVs if none exist) |
 
 **Formula Rules to Remember:**
 - **All structures on the right side are checked:** Every target (`GTV*`, `PTV*`, `ITV*`, `CTV*`) and non-target structure (OAR / ControlRegion) on the right side of `=` must exist in the active Eclipse StructureSet, Draft Rx, an earlier formula LHS, or `BODY`. Typos and unedited placeholders (like `Structure` in `Ring(Structure, ...)`) are flagged right away.
@@ -158,5 +158,9 @@ The script uses standard SBRT Adaptive defaults that you can adjust inside Ethos
 | `Relative '%' OAR dose is not supported when Rx has multiple dose levels` | Percentage OAR doses (e.g., `D0.5cc < 105%`) can only be converted automatically for single-dose-level prescriptions. Convert to Gy in Rx or add manually in Ethos. |
 
 ---
+
+## Disclaimer
+
+This Eclipse Scripting API (ESAPI) script is **NOT** a medical device and is provided **"AS IS"** without warranty of any kind. Whoever uses this script assumes **sole and full responsibility** for testing, validating, and independently verifying all exported XML templates, structures, formulas, doses, fractions, constraints, and priorities in Ethos prior to any clinical use, and takes **sole and full responsibility for all clinical results**.
 
 *Author: Xueyan Lu*

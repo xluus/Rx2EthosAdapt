@@ -48,7 +48,8 @@ using VMS.TPS.Common.Model.Types;
 //     RESPONSIBILITY for commissioning, testing, validating, and independently
 //     verifying all generated outputs (including exported XML templates, anatomy
 //     selections, structure names/codes, derivation formulas, doses, fractions,
-//     constraints, and priorities) prior to any clinical use.
+//     constraints, and priorities) prior to any clinical use, and assumes SOLE
+//     AND FULL RESPONSIBILITY for all clinical results.
 //
 //     In no event shall the author or copyright holder be liable for any clinical
 //     error, treatment planning error, patient injury, or any direct, indirect,
@@ -59,7 +60,7 @@ using VMS.TPS.Common.Model.Types;
 [assembly: AssemblyTitle("Rx2EthosAdaptive")]
 [assembly: AssemblyDescription("Exports Aria Draft Prescriptions to Ethos Adaptive Template xml files")]
 [assembly: AssemblyConfiguration("")]
-[assembly: AssemblyCompany("Xueyan Lu")]
+[assembly: AssemblyCompany("")]
 [assembly: AssemblyProduct("Ethos Adaptive Template xml files")]
 [assembly: AssemblyCopyright("Copyright © 2026 Xueyan Lu (MIT License)")]
 [assembly: AssemblyTrademark("")]

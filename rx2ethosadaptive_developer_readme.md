@@ -2,7 +2,7 @@
 
 > **Looking for the clinical instructions?** See the **[Dosimetrist User Guide (`dosimetrist_user_guide.md`)](dosimetrist_user_guide.md)** for a plain-English, step-by-step walkthrough with zero coding jargon.
 
-**Rx2EthosAdaptive** is a read-only Eclipse Scripting API (ESAPI) binary plug-in that exports ARIA **Draft** prescriptions into **Ethos Adaptive Template XML** files (`<TreatmentInstruction>`, SchemaVersion `2.0`). It is designed with an **import-safe-first** architecture—validating OAR uniqueness, goal bounds, Ethos 4-case structure arithmetic, and target references before generating XML.
+**Rx2EthosAdaptive** is a read-only Eclipse Scripting API (ESAPI) binary plug-in that exports ARIA **Draft** prescriptions into **Ethos Adaptive Template XML** files (`<TreatmentInstruction>`, SchemaVersion `2.0`). It is designed with an **import-safe-first** architecture—validating OAR uniqueness, goal bounds, Ethos 4-case structure arithmetic, and target/structure references before generating XML.
 
 ---
 
@@ -55,7 +55,7 @@ Rx2EthosAdapt/
 
 ## Unit Tests
 
-Run the offline unit test suite (covers catalog normalization, notes parsing, formula/margin rules, dry-run validation of `[Formula]`/`[P1]`–`[P4]`/`[RP]`, autocomplete & snippet tab-stops, and constraint parsing):
+Run the offline unit test suite (21 tests covering catalog normalization, notes parsing, formula/margin rules, dry-run validation of `[Formula]`/`[P1]`–`[P4]`/`[RP]`, default `[RP]` `Dmax`, autocomplete & snippet tab-stops, constraint parsing, and Patient+Rx SHA-256 `Load Last Input` persistence):
 
 ```powershell
 & "C:\Program Files\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\MSBuild.exe" "tests\Rx2EthosAdapt.Tests\Rx2EthosAdapt.Tests.csproj" /p:Configuration=Release /p:Platform=x64 /nr:false /p:UseSharedCompilation=false /nologo /v:minimal
@@ -66,8 +66,8 @@ Run the offline unit test suite (covers catalog normalization, notes parsing, fo
 
 ## Build & Deployment
 
-1. **Create / Open Project:** Create a C# **Class Library (.NET Framework 4.8)** project targeting **x64** in Visual Studio (e.g., `Rx2EthosAdaptive.csproj`).
-2. **Add Source Files:** Place all 4 `.cs` files in the project directory and ensure all 4 are included in **Solution Explorer**.
+1. **Create / Open Project:** Open `Rx2EthosAdapt.csproj` (C# **Class Library (.NET Framework 4.8)** targeting **x64**) in Visual Studio.
+2. **Add Source Files:** Confirm all 4 `.cs` files (`Rx2EthosAdaptive*.cs`) are included in **Solution Explorer**.
 3. **Verify References:**
    - `VMS.TPS.Common.Model.API` (from Eclipse ESAPI installation)
    - `VMS.TPS.Common.Model.Types` (from Eclipse ESAPI installation)
@@ -77,7 +77,7 @@ Run the offline unit test suite (covers catalog normalization, notes parsing, fo
    - `System.Xml` & `System.Xml.Linq`
 4. **Build:** Run **Build → Rebuild Solution** (`Release | x64`).
 5. **Deploy to Eclipse:**
-   - Copy **only** the compiled `Rx2EthosAdaptive.esapi.dll` from `bin\x64\Release\` (do **not** copy from `obj\`, and do **not** copy `VMS.TPS.Common.Model.*.dll` to the server).
+   - Copy **only** the compiled `Rx2EthosAdapt.esapi.dll` from the configured output directory (do **not** copy from `obj\`, and do **not** copy `VMS.TPS.Common.Model.*.dll` to the server).
    - Register and approve the read-only script in Eclipse Script Administration.
 
 ---
@@ -85,6 +85,6 @@ Run the offline unit test suite (covers catalog normalization, notes parsing, fo
 ## Clinical Disclaimer & Author
 
 - **Version:** `v1.0.0.2`
-- **Author:** Xueyan Lu — University of Miami / Sylvester Comprehensive Cancer Center (SCCC)
-- **Copyright:** © 2026 UM SCCC. All rights reserved.
-- **Disclaimer:** This script is intended to assist clinical workflow by generating draft Ethos template XML files. All imported structures, derivations, priorities, and clinical goals **must** be independently reviewed and verified in Ethos by a qualified medical physicist / dosimetrist / physician prior to clinical use.
+- **Author:** Xueyan Lu
+- **Copyright:** Copyright © 2026 Xueyan Lu (MIT License)
+- **DISCLAIMER:** This Eclipse Scripting API (ESAPI) script is **NOT** a medical device, is **NOT** cleared or approved by the FDA or any regulatory authority for clinical use, and is provided **"AS IS"** without warranty of any kind. Whoever uses this script assumes **sole and full responsibility** for commissioning, testing, validating, and independently verifying all generated outputs (including exported XML templates, structures, derivations, doses, constraints, and priorities) prior to any clinical use, and takes **sole and full responsibility for all clinical results**. In no event shall the author or copyright holder be liable for any clinical error, treatment planning error, patient injury, or damages arising from the use or misuse of this script. See [LICENSE](LICENSE) for full MIT license terms.

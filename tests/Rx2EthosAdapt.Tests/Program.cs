@@ -1,3 +1,9 @@
+// ==============================================================================
+// Rx2EthosAdapt.Tests — Copyright (c) 2026 Xueyan Lu (MIT License)
+// DISCLAIMER: Provided "AS IS" without warranty of any kind. Not a medical device.
+// Users assume sole and full responsibility for testing, validation, independent
+// verification, and all clinical results. See Rx2EthosAdaptive.cs and LICENSE.
+// ==============================================================================
 using System;
 using System.Collections.Generic;
 using System.Linq;
