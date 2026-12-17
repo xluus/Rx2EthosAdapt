@@ -161,3 +161,4 @@ Complete reference of all verified Ethos XML structure codes exported by **Rx2Et
 This Eclipse Scripting API (ESAPI) script is **NOT** a medical device and is provided **"AS IS"** without warranty of any kind. Whoever uses this script assumes **sole and full responsibility** for commissioning, testing, validating, and independently verifying all structure codes, meanings, and exported XML templates prior to any clinical use, and takes **sole and full responsibility for all clinical results**.
 
 *Author: Xueyan Lu*
+
