@@ -167,3 +167,4 @@ Remove-Item -Recurse -Force "obj\verify_build" -ErrorAction SilentlyContinue
 When adding or changing any feature:
 1. Update the relevant unit tests in `tests/Rx2EthosAdapt.Tests/Program.cs` and confirm 100% pass.
 2. Update `dosimetrist_user_guide.md` (clinical behavior), `README.md` (developer summary), `ethos_structure_catalog.md` (if any structure code/alias changes), and this `AGENTS.md` (if any specification/invariant changes).
+
